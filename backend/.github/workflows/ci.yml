@@ -1,0 +1,30 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: kolelou, POSTGRES_PASSWORD: kolelou, POSTGRES_DB: kolelou }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U kolelou" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://kolelou:kolelou@localhost:5432/kolelou?schema=public
+      JWT_SECRET: ci-secret-ci-secret-ci-secret-1234
+      ENCRYPTION_KEY: ci-encryption-key-ci-encryption-key
+      ADMIN_EMAIL: admin@kolelou.shop
+      ADMIN_PASSWORD: Admin-CI-2026!
+      QUEUE_DRIVER: inline
+      FAKE_PAYMENTS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:e2e

@@ -1,0 +1,133 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { get, patch, post, errorText } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
+import { useToast } from '@/lib/toast';
+import { useSession } from '@/lib/session';
+import { Icon } from '@/components/Icon';
+import { Fiche, type FicheField } from '@/components/Fiche';
+import { PageHead } from '@/components/admin/ui';
+
+type Obj = Record<string, unknown>;
+type Settings = Record<string, Obj>;
+interface Flag { key: string; enabled: boolean; label: string; version: string }
+const JOBS = ['release-reservations', 'publish', 'campaigns', 'abandoned-carts', 'back-in-stock', 'price-drops', 'unshipped', 'daily-summary', 'clearance', 'compliance', 'cleanup'];
+const dollars = (c: unknown) => (c === null || c === undefined || c === '' ? '' : Number((Number(c) / 100).toFixed(2)));
+const cents = (d: unknown) => Math.round(Number(d || 0) * 100);
+const str = (v: unknown) => String(v ?? '');
+
+/** Un groupe de réglages = une fiche fermée par défaut ; « Modifier » ouvre les champs. */
+function Group({ group, title, icon, settings, fields, read, write, reload, canEdit }: {
+  group: string; title: string; icon: string; settings: Settings; fields: FicheField[]; read: (v: Obj) => Obj; write: (flat: Obj, current: Obj) => Obj; reload: () => void; canEdit: boolean;
+}) {
+  const cur = settings[group] || {};
+  return <Fiche title={title} icon={icon} canEdit={canEdit} fields={fields} values={read(cur)} onSave={async (flat) => { await patch(`/admin/settings/${group}`, write(flat, cur)); reload(); }} />;
+}
+
+export default function SettingsPage() {
+  const { t, languages } = useI18n();
+  const toast = useToast();
+  const { can } = useSession();
+  const canEdit = can('settings.manage');
+  const [s, setS] = useState<Settings | null>(null);
+  const [flags, setFlags] = useState<Flag[]>([]);
+  const [running, setRunning] = useState('');
+  const load = useCallback(() => { get<Settings>('/admin/settings').then(setS).catch((e) => toast.error(errorText(e))); }, [toast]);
+  useEffect(() => { load(); get<Flag[]>('/admin/features').then(setFlags).catch(() => undefined); }, [load]);
+  const toggle = async (f: Flag) => { try { await patch(`/admin/features/${f.key}`, { enabled: !f.enabled }); setFlags((x) => x.map((y) => (y.key === f.key ? { ...y, enabled: !f.enabled } : y))); } catch (e) { toast.error(errorText(e)); } };
+  const run = async (name: string) => { setRunning(name); try { await post(`/admin/jobs/${name}/run`); toast.ok(t('adm.settings.jobDone')); } catch (e) { toast.error(errorText(e)); } setRunning(''); };
+  if (!s) return <div className="skeleton" style={{ height: 360, borderRadius: 20 }} />;
+  const codes = languages.filter((l) => l.isActive).map((l) => l.code);
+  const p = { settings: s, reload: load, canEdit };
+
+  return (
+    <div className="stack">
+      <PageHead title={t('adm.settings.title')} sub={t('adm.settings.sub')} />
+      <div className="adm-split">
+        <div className="stack">
+          <Group {...p} group="store" title={t('adm.settings.store')} icon="store"
+            fields={[
+              { key: 'name', label: t('adm.settings.storeName'), required: true }, { key: 'legalName', label: t('adm.settings.legalName') },
+              { key: 'email', label: t('adm.email'), type: 'email' }, { key: 'phone', label: t('adm.phone'), type: 'tel' },
+              { key: 'postalAddress', label: t('adm.settings.postal'), type: 'textarea', span2: true, hint: t('adm.settings.postalHint') },
+              { key: 'logoUrl', label: t('adm.settings.logo'), type: 'image' }, { key: 'logoDarkUrl', label: t('adm.settings.logoDark'), type: 'image' }, { key: 'iconUrl', label: t('adm.settings.icon'), type: 'image' },
+              { key: 'instagram', label: 'Instagram', type: 'url' }, { key: 'facebook', label: 'Facebook', type: 'url' }, { key: 'tiktok', label: 'TikTok', type: 'url' }, { key: 'whatsapp', label: 'WhatsApp', type: 'tel' },
+            ]}
+            read={(v) => ({ ...v, ...((v.socials as Obj) || {}) })}
+            write={(f, c) => ({ name: f.name, legalName: f.legalName, email: f.email, phone: f.phone, postalAddress: f.postalAddress, logoUrl: f.logoUrl, logoDarkUrl: f.logoDarkUrl, iconUrl: f.iconUrl, socials: { ...((c.socials as Obj) || {}), instagram: str(f.instagram), facebook: str(f.facebook), tiktok: str(f.tiktok), whatsapp: str(f.whatsapp) } })} />
+
+          <Group {...p} group="payments" title={t('adm.settings.payments')} icon="dollar"
+            fields={[
+              { key: 'stripeEnabled', label: t('adm.settings.stripe'), type: 'switch' }, { key: 'stripePublishableKey', label: t('adm.settings.stripeKey'), placeholder: 'pk_live_…', hint: t('adm.settings.stripeHint') },
+              { key: 'paypalEnabled', label: t('adm.settings.paypal'), type: 'switch' }, { key: 'paypalClientId', label: t('adm.settings.paypalId'), hint: t('adm.settings.paypalHint') },
+            ]} read={(v) => v} write={(f) => ({ stripeEnabled: !!f.stripeEnabled, stripePublishableKey: str(f.stripePublishableKey).trim(), paypalEnabled: !!f.paypalEnabled, paypalClientId: str(f.paypalClientId).trim() })} />
+
+          <Group {...p} group="shipping" title={t('adm.settings.shipping')} icon="truck"
+            fields={[
+              { key: 'handlingDays', label: t('adm.settings.handling'), type: 'number', hint: t('adm.settings.handlingHint') }, { key: 'freeShippingBar', label: t('adm.settings.freeBar'), type: 'number', hint: t('adm.settings.freeBarHint') },
+              { key: 'originState', label: t('adm.settings.origin'), hint: t('adm.settings.originHint') },
+              { key: 'vacOn', label: t('adm.settings.vacation'), type: 'switch', hint: t('adm.settings.vacationHint') }, { key: 'vacUntil', label: t('adm.settings.vacUntil'), type: 'text', placeholder: 'YYYY-MM-DD' }, { key: 'vacExtra', label: t('adm.settings.vacExtra'), type: 'number' },
+              ...codes.map((c) => ({ key: `vacMsg_${c}`, label: `${t('adm.settings.vacMsg')} (${c.toUpperCase()})`, type: 'text' as const, span2: true })),
+            ]}
+            read={(v) => { const vac = (v.vacation as Obj) || {}; const msg = (vac.message as Obj) || {}; return { handlingDays: v.handlingDays, freeShippingBar: dollars(v.freeShippingBarCents), originState: v.originState, vacOn: vac.enabled, vacUntil: vac.until ? str(vac.until).slice(0, 10) : '', vacExtra: vac.extraDays, ...Object.fromEntries(codes.map((c) => [`vacMsg_${c}`, str(msg[c])])) }; }}
+            write={(f) => ({ handlingDays: Number(f.handlingDays || 0), freeShippingBarCents: cents(f.freeShippingBar), originState: str(f.originState).toUpperCase(), vacation: { enabled: !!f.vacOn, until: f.vacUntil ? new Date(`${f.vacUntil}T23:59:59`).toISOString() : null, extraDays: Number(f.vacExtra || 0), message: Object.fromEntries(codes.map((c) => [c, str(f[`vacMsg_${c}`])]).filter(([, m]) => m)) } })} />
+
+          <Group {...p} group="checkout" title={t('adm.settings.checkout')} icon="bag"
+            fields={[
+              { key: 'guestEnabled', label: t('adm.settings.guest'), type: 'switch', hint: t('adm.settings.guestHint') }, { key: 'requireVerifiedEmail', label: t('adm.settings.verifyEmail'), type: 'switch' },
+              { key: 'reservationMinutes', label: t('adm.settings.reservation'), type: 'number', hint: t('adm.settings.reservationHint') }, { key: 'minOrder', label: t('adm.settings.minOrder'), type: 'number' },
+            ]} read={(v) => ({ ...v, minOrder: dollars(v.minOrderCents) })}
+            write={(f) => ({ guestEnabled: !!f.guestEnabled, requireVerifiedEmail: !!f.requireVerifiedEmail, reservationMinutes: Number(f.reservationMinutes || 30), minOrderCents: cents(f.minOrder) })} />
+
+          <Group {...p} group="returns" title={t('adm.settings.returns')} icon="return"
+            fields={[
+              { key: 'windowDays', label: t('adm.settings.window'), type: 'number' }, { key: 'allowOpenedCosmetics', label: t('adm.settings.opened'), type: 'switch', hint: t('adm.settings.openedHint') },
+              { key: 'address', label: t('adm.settings.returnAddress'), type: 'textarea', span2: true, hint: t('adm.settings.returnAddressHint') },
+            ]} read={(v) => v} write={(f) => ({ windowDays: Number(f.windowDays || 0), allowOpenedCosmetics: !!f.allowOpenedCosmetics, address: str(f.address) })} />
+        </div>
+
+        <div className="stack">
+          <Group {...p} group="notifications" title={t('adm.settings.notifications')} icon="bell"
+            fields={[
+              { key: 'adminEmailsText', label: t('adm.settings.adminEmails'), type: 'textarea', span2: true, hint: t('adm.settings.adminEmailsHint') },
+              { key: 'dailySummaryHour', label: t('adm.settings.summaryHour'), type: 'number' }, { key: 'abandonedCartHours', label: t('adm.settings.abandoned'), type: 'number' }, { key: 'unshippedAlertHours', label: t('adm.settings.unshipped'), type: 'number' },
+            ]} read={(v) => ({ ...v, adminEmailsText: ((v.adminEmails as string[]) || []).join(', ') })}
+            write={(f) => ({ adminEmails: str(f.adminEmailsText).split(/[,;\s]+/).filter(Boolean), dailySummaryHour: Math.min(23, Number(f.dailySummaryHour || 0)), abandonedCartHours: Number(f.abandonedCartHours || 0), unshippedAlertHours: Number(f.unshippedAlertHours || 0) })} />
+
+          <Group {...p} group="inventory" title={t('adm.settings.clearance')} icon="percent"
+            fields={[
+              { key: 'clearanceEnabled', label: t('adm.settings.clearanceOn'), type: 'switch' },
+              { key: 'rulesText', label: t('adm.settings.clearanceRules'), type: 'textarea', span2: true, hint: t('adm.settings.clearanceHint'), placeholder: '90:40\n30:60' },
+            ]} read={(v) => ({ clearanceEnabled: v.clearanceEnabled, rulesText: ((v.clearanceRules as { pct: number; days: number }[]) || []).map((r) => `${r.days}:${r.pct}`).join('\n') })}
+            write={(f) => ({ clearanceEnabled: !!f.clearanceEnabled, clearanceRules: str(f.rulesText).split(/\n+/).map((l) => l.trim().split(':').map(Number)).filter((a) => a.length === 2 && a.every((n) => Number.isFinite(n) && n > 0)).map(([days, pct]) => ({ days, pct: Math.min(90, pct) })) })} />
+
+          <Group {...p} group="dashboard" title={t('adm.settings.goal')} icon="chart" fields={[{ key: 'goal', label: t('adm.settings.monthlyGoal'), type: 'number', hint: t('adm.settings.goalHint') }]}
+            read={(v) => ({ goal: dollars(v.monthlyGoalCents) })} write={(f) => ({ monthlyGoalCents: cents(f.goal) })} />
+          <Group {...p} group="loyalty" title={t('adm.settings.loyalty')} icon="gift" fields={[{ key: 'pointsPerDollar', label: t('adm.settings.ppd'), type: 'number', hint: t('adm.settings.ppdHint') }]}
+            read={(v) => v} write={(f) => ({ pointsPerDollar: Number(f.pointsPerDollar || 0) })} />
+          <Group {...p} group="media" title={t('adm.settings.mediaGroup')} icon="image" fields={[{ key: 'watermarkText', label: t('adm.settings.watermark'), hint: t('adm.settings.watermarkHint') }]}
+            read={(v) => v} write={(f) => ({ watermarkText: str(f.watermarkText).slice(0, 40) })} />
+
+          <div className="card" style={{ padding: 16 }}>
+            <h3 className="card-title"><Icon name="bolt" size={18} /> {t('adm.settings.features')}</h3>
+            <p className="muted small">{t('adm.settings.featuresHint')}</p>
+            <div className="stack" style={{ gap: 8 }}>
+              {flags.map((f) => (
+                <div key={f.key} className="spread" style={{ gap: 10 }}>
+                  <span style={{ minWidth: 0 }}><b className="small">{f.label || f.key}</b> <span className="badge">{f.version}</span></span>
+                  <label className="switch"><input type="checkbox" checked={f.enabled} disabled={!canEdit} onChange={() => void toggle(f)} /><span /></label>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {canEdit && <div className="card" style={{ padding: 16 }}>
+            <h3 className="card-title"><Icon name="refresh" size={18} /> {t('adm.settings.jobs')}</h3>
+            <p className="muted small">{t('adm.settings.jobsHint')}</p>
+            <div className="row-wrap">{JOBS.map((j) => <button key={j} className="btn btn-sm btn-soft" disabled={!!running} onClick={() => void run(j)}>{running === j ? <span className="spinner" /> : t(`adm.job.${j}`)}</button>)}</div>
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}

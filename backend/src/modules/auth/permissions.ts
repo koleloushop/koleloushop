@@ -1,0 +1,33 @@
+export const PERMISSION_LIST: [key: string, group: string, description: string][] = [
+  ['*', 'all', 'Acces total'],
+  ['dashboard.read', 'pilotage', 'Voir le tableau de bord'],
+  ['reports.read', 'pilotage', 'Voir les rapports et exports'],
+  ['orders.read', 'orders', 'Voir les commandes'],
+  ['orders.update', 'orders', 'Preparer, annoter, annuler'],
+  ['orders.ship', 'orders', 'Saisir les numeros de suivi'],
+  ['orders.refund', 'orders', 'Rembourser et traiter les retours'],
+  ['catalog.read', 'catalog', 'Voir le catalogue'],
+  ['catalog.write', 'catalog', 'Creer et modifier le catalogue'],
+  ['media.manage', 'catalog', 'Mediatheque et studio photo'],
+  ['inventory.read', 'stock', 'Voir le stock'],
+  ['inventory.write', 'stock', 'Modifier le stock'],
+  ['customers.read', 'customers', 'Voir les clients'],
+  ['customers.write', 'customers', 'Modifier, bloquer, annoter les clients'],
+  ['marketing.manage', 'marketing', 'Promotions, codes, campagnes'],
+  ['content.manage', 'content', 'Pages, menus, bannieres, FAQ'],
+  ['translations.manage', 'content', 'Langues et traductions'],
+  ['messages.manage', 'support', 'Messagerie clients'],
+  ['reviews.moderate', 'support', 'Moderer les avis'],
+  ['shipping.manage', 'settings', 'Transporteurs, zones, tarifs, taxes'],
+  ['settings.manage', 'settings', 'Reglages de la boutique'],
+  ['team.manage', 'team', 'Equipe et roles'],
+  ['audit.read', 'team', "Journal d'audit"],
+];
+
+export const ROLE_DEFAULTS: { key: string; name: string; description: string; permissions: string[] }[] = [
+  { key: 'owner', name: 'Administratrice', description: 'Acces total', permissions: ['*'] },
+  { key: 'agency', name: 'Super administrateur (agence)', description: 'Maintenance technique et modules', permissions: ['*'] },
+  { key: 'preparer', name: 'Preparateur', description: 'Colis, bordereaux, suivi', permissions: ['dashboard.read', 'orders.read', 'orders.update', 'orders.ship', 'inventory.read'] },
+  { key: 'catalog', name: 'Gestionnaire catalogue', description: 'Produits, photos, traductions, promotions', permissions: ['dashboard.read', 'catalog.read', 'catalog.write', 'media.manage', 'inventory.read', 'inventory.write', 'translations.manage', 'marketing.manage'] },
+  { key: 'support', name: 'Support', description: 'Clients, commandes, retours', permissions: ['dashboard.read', 'orders.read', 'orders.update', 'customers.read', 'messages.manage', 'reviews.moderate'] },
+];

@@ -1,0 +1,21 @@
+# Services de developpement : docker compose up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: kolelou, POSTGRES_PASSWORD: kolelou, POSTGRES_DB: kolelou }
+    ports: ['5432:5432']
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ['CMD-SHELL', 'pg_isready -U kolelou'], interval: 5s, retries: 10 }
+  redis:
+    image: redis:7-alpine
+    ports: ['6379:6379']
+  mailpit:
+    image: axllent/mailpit
+    ports: ['1025:1025', '8025:8025'] # boite de reception de test : http://localhost:8025
+  meilisearch:
+    image: getmeili/meilisearch:v1.12
+    profiles: ['search']
+    environment: { MEILI_MASTER_KEY: dev-master-key }
+    ports: ['7700:7700']
+volumes:
+  pgdata:
