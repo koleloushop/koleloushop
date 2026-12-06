@@ -20,7 +20,7 @@ interface Setup { done: number; total: number; steps: { key: string; label: stri
 
 export default function Dashboard() {
   const { t, href, money, date } = useI18n();
-  const { user } = useSession();
+  const { user, can } = useSession();
   const [days, setDays] = useState<'7' | '30' | '90'>('30');
   const [d, setD] = useState<Dash | null>(null);
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -43,6 +43,17 @@ export default function Dashboard() {
   return (
     <div className="stack">
       <PageHead title={t('adm.dash.hello', { name: user?.firstName || '' })} sub={t('adm.dash.sub')} actions={<Tabs value={days} onChange={setDays} items={[{ key: '7', label: t('adm.dash.d7') }, { key: '30', label: t('adm.dash.d30') }, { key: '90', label: t('adm.dash.d90') }]} />} />
+
+      <div className="adm-quick rise">
+        {[
+          { to: '/admin/products/new', icon: 'plus', label: t('bar.newProduct'), perm: 'catalog.write', strong: true },
+          { to: '/admin/products?express=1', icon: 'sparkles', label: t('bar.express'), perm: 'catalog.write' },
+          { to: '/admin/categories', icon: 'grid', label: t('bar.categories'), perm: 'catalog.write' },
+          { to: '/admin/orders', icon: 'bag', label: t('bar.orders'), perm: 'orders.read' },
+          { to: '/admin/coupons', icon: 'ticket', label: t('adm.n.coupons'), perm: 'marketing.manage' },
+          { to: '/', icon: 'store', label: t('adm.viewShop'), perm: 'dashboard.read' },
+        ].filter((x) => can(x.perm)).map((x) => <Link key={x.to} href={href(x.to)} className={`adm-quick-btn ${x.strong ? 'strong' : ''}`}><Icon name={x.icon} size={18} />{x.label}</Link>)}
+      </div>
 
       {setup && setup.done < setup.total && (
         <div className="card rise">

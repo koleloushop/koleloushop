@@ -102,11 +102,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <div className="row" style={{ gap: 2 }}>
           <LangMenu /><ThemeToggle />
           <Link href={href('/')} className="hbtn adm-desk-only" aria-label={t('adm.viewShop')} target="_blank"><Icon name="store" size={21} /></Link>
+          <Link href={href('/account')} className="hbtn adm-desk-only" aria-label={t('bar.myAccount')} title={t('bar.myAccount')}><Icon name="user" size={21} /></Link>
           <button className="hbtn" onClick={async () => { await logout(); router.replace(href('/login')); }} aria-label={t('auth.signOut')}><Icon name="logout" size={21} /></button>
         </div>
       </header>
       <aside className="adm-side">{nav}</aside>
-      {open && <><div className="scrim" onClick={() => setOpen(false)} /><div className="drawer left"><div className="drawer-head"><b>{boot.settings.store.name}</b><button className="btn btn-icon btn-sm btn-ghost" onClick={() => setOpen(false)} aria-label={t('common.close')}><Icon name="x" size={18} /></button></div><div className="drawer-body">{nav}<Link href={href('/')} className="adm-link" style={{ marginTop: 12 }}><Icon name="store" size={18} /><span>{t('adm.viewShop')}</span></Link></div></div></>}
+      {open && <><div className="scrim" onClick={() => setOpen(false)} /><div className="drawer left"><div className="drawer-head"><b>{boot.settings.store.name}</b><button className="btn btn-icon btn-sm btn-ghost" onClick={() => setOpen(false)} aria-label={t('common.close')}><Icon name="x" size={18} /></button></div><div className="drawer-body">{nav}<Link href={href('/')} className="adm-link" style={{ marginTop: 12 }}><Icon name="store" size={18} /><span>{t('adm.viewShop')}</span></Link><Link href={href('/account')} className="adm-link"><Icon name="user" size={18} /><span>{t('bar.myAccount')}</span></Link></div></div></>}
       <main className="adm-main">{children}</main>
     </div>
   );

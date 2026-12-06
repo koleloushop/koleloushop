@@ -51,3 +51,7 @@
   .acc-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .acc-out { color: var(--danger); }
 }
+
+/* Lien « Administration » mis en avant dans le compte du personnel */
+.acc-admin { background: var(--primary) !important; color: var(--on-primary) !important; }
+.acc-admin:hover { filter: brightness(1.12); }

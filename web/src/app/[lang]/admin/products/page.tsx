@@ -41,6 +41,8 @@ export default function ProductsAdmin() {
   const [pct, setPct] = useState('');
   const { data, page, setPage, reload } = useAdminList<Row>('/admin/products', { q: dq, status: status || undefined, trash: trash ? 1 : undefined, categoryId: categoryId || undefined });
   useEffect(() => { void get<Cat[]>('/admin/catalog/categories').then(setCats).catch(() => undefined); }, []);
+  // Lien « Ajout express » de la barre admin : /admin/products?express=1
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('express') === '1') setExpress(true); }, []);
   const writer = can('catalog.write');
 
   const bulk = async (action: string, extra: Record<string, unknown> = {}) => {

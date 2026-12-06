@@ -3,15 +3,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, get, post, refreshSession, setAccessToken, setSessionLostHandler, getCartToken, setCartToken } from './api';
 import type { User } from './types';
 
-interface LoginResult { ok: boolean; twoFactorRequired?: boolean }
+interface LoginResult { ok: boolean; twoFactorRequired?: boolean; user?: User | null }
 interface Session {
   user: User | null;
   ready: boolean;
   login: (email: string, password: string, twoFactorCode?: string) => Promise<LoginResult>;
   /** Connexion à partir d'une réponse du backend (vérification e-mail, lien magique, invitation…). */
-  adopt: (data: { accessToken: string; user?: User }) => Promise<void>;
+  adopt: (data: { accessToken: string; user?: User }) => Promise<User | null>;
   logout: () => Promise<void>;
-  reload: () => Promise<void>;
+  reload: () => Promise<User | null>;
   can: (permission: string) => boolean;
   setUser: (u: User | null) => void;
 }
@@ -26,11 +26,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<User | null> => {
     try {
-      setUser(await get<User>('/me'));
+      const me = await get<User>('/me');
+      setUser(me);
+      return me;
     } catch {
       setUser(null);
+      return null;
     }
   }, []);
 
@@ -57,14 +60,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAccessToken(data.accessToken);
     setMarker(true);
     await mergeCart();
-    await load();
+    const me = await load();
     window.dispatchEvent(new Event('kls:session'));
+    return me;
   }, [load, mergeCart]);
 
   const login = useCallback(async (email: string, password: string, twoFactorCode?: string): Promise<LoginResult> => {
     const res = await post<{ accessToken?: string; twoFactorRequired?: boolean; user?: User }>('/auth/login', { email, password, ...(twoFactorCode ? { twoFactorCode } : {}) }, { auth: false });
     if (res.twoFactorRequired) return { ok: false, twoFactorRequired: true };
-    if (res.accessToken) { await adopt({ accessToken: res.accessToken, user: res.user }); return { ok: true }; }
+    if (res.accessToken) { const me = await adopt({ accessToken: res.accessToken, user: res.user }); return { ok: true, user: me }; }
     return { ok: false };
   }, [adopt]);
 

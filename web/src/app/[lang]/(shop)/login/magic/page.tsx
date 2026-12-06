@@ -19,7 +19,7 @@ function Magic() {
     done.current = true;
     const email = sp.get('email') || '';
     const code = sp.get('code') || '';
-    post<{ accessToken: string }>('/auth/magic-link/consume', { email, code }, { auth: false }).then(async (r) => { await adopt(r); router.replace(href('/account')); }).catch((e) => setError(errorText(e)));
+    post<{ accessToken: string }>('/auth/magic-link/consume', { email, code }, { auth: false }).then(async (r) => { const me = await adopt(r); router.replace(href(me?.isStaff ? '/admin' : '/account')); }).catch((e) => setError(errorText(e)));
   }, [sp, adopt, router, href]);
   return (
     <AuthCard title={t('auth.magicTitle')}>

@@ -14,7 +14,9 @@ export function BottomNav() {
     { to: '/', icon: 'home', label: t('nav.home'), on: path === '/' },
     { to: '/departments', icon: 'grid', label: t('nav.departments'), on: path.startsWith('/departments') || path.startsWith('/c/') },
     { to: '/search', icon: 'search', label: t('nav.search'), on: path.startsWith('/search') },
-    { to: '/wishlist', icon: 'heart', label: t('nav.favorites'), on: path.startsWith('/wishlist') },
+    user?.isStaff
+      ? { to: '/admin', icon: 'shield', label: t('bar.admin'), on: false }
+      : { to: '/wishlist', icon: 'heart', label: t('nav.favorites'), on: path.startsWith('/wishlist') },
     { to: user ? '/account' : '/login', icon: 'user', label: t('nav.account'), on: path.startsWith('/account') || path.startsWith('/login') || path.startsWith('/register') },
   ];
   return (

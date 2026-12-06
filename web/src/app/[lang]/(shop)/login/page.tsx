@@ -15,7 +15,8 @@ function LoginForm() {
   const { login } = useSession();
   const toast = useToast();
   const router = useRouter();
-  const next = safeNext(useSearchParams().get('next'), href('/account'));
+  const asked = useSearchParams().get('next');
+  const next = safeNext(asked, href('/account'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -30,7 +31,8 @@ function LoginForm() {
     try {
       const r = await login(email.trim(), password, need2fa ? code : undefined);
       if (r.twoFactorRequired) { setNeed2fa(true); return; }
-      if (r.ok) router.replace(next);
+      // Le personnel arrive directement dans l'administration (sauf s'il venait d'une page précise).
+      if (r.ok) router.replace(r.user?.isStaff && !asked ? href('/admin') : next);
     } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
   };
 

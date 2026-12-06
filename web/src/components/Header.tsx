@@ -38,6 +38,7 @@ export function Header({ boot }: { boot: Bootstrap }) {
               <span className="hide-mobile"><LangMenu /></span>
               <span className="hide-mobile"><ThemeToggle /></span>
               {boot.features.wishlist && <Link href={href('/wishlist')} className="hbtn hide-mobile" aria-label={t('nav.favorites')}><Icon name="heart" size={22} /></Link>}
+              {user?.isStaff && <Link href={href('/admin')} className="hbtn-admin"><Icon name="shield" size={17} />{t('bar.admin')}</Link>}
               <Link href={href(user ? '/account' : '/login')} className="hbtn hide-mobile" aria-label={t('nav.account')}><Icon name="user" size={22} /></Link>
               <button className="hbtn" aria-label={t('nav.cart')} onClick={() => setOpen(true)}>
                 <Icon name="bag" size={23} />

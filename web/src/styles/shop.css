@@ -205,3 +205,35 @@
 [data-theme='dark'] .dept { background: color-mix(in srgb, var(--dept, var(--tint)) 14%, var(--surface)); }
 .dept .ico svg { width: 44px; height: 44px; }
 .dept .ico { overflow: hidden; }
+
+/* Barre administrateur (boutique) : bandeau sur ordinateur, bouton flottant sur mobile */
+.abar { background: linear-gradient(90deg, #2a1218, #4a1822); color: #fff; font-size: .82rem; position: relative; z-index: 61; }
+.abar-in { display: flex; align-items: center; gap: 14px; min-height: 44px; padding-block: 6px; }
+.abar-tag { display: inline-flex; align-items: center; gap: 7px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; color: #ffd9e0; }
+.abar-list { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.abar-list::-webkit-scrollbar { display: none; }
+.abar-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; background: rgba(255, 255, 255, .1); color: #fff; font-weight: 700; text-decoration: none !important; white-space: nowrap; transition: background .18s, transform .18s var(--ease); }
+.abar-btn:hover { background: rgba(255, 255, 255, .22); transform: translateY(-1px); }
+.abar-btn.strong { background: #fff; color: var(--primary); }
+.abar-btn.strong:hover { background: #ffe9ee; }
+.abar-x { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, .1); border: 0; cursor: pointer; flex: none; }
+.abar-x:hover { background: rgba(255, 255, 255, .25); }
+
+.abar-peek { position: fixed; left: 12px; bottom: calc(var(--bottom-h) + env(safe-area-inset-bottom) + 12px); z-index: 75; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-weight: 800; font-size: .8rem; border: 0; box-shadow: var(--shadow); cursor: pointer; }
+@media (min-width: 900px) { .abar-peek { left: 18px; bottom: 18px; } }
+
+.afab { position: fixed; right: 14px; bottom: calc(var(--bottom-h) + env(safe-area-inset-bottom) + 14px); z-index: 76; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.afab-scrim { position: fixed; inset: 0; z-index: -1; background: rgba(20, 8, 12, .45); animation: fade .2s ease both; }
+.afab-btn { width: 56px; height: 56px; border-radius: 50%; border: 0; display: grid; place-items: center; background: linear-gradient(135deg, var(--primary), #8a2a3d); color: #fff; box-shadow: 0 10px 26px rgba(90, 20, 36, .45); cursor: pointer; transition: transform .25s var(--ease); -webkit-tap-highlight-color: transparent; }
+.afab-btn.open { transform: rotate(90deg); }
+.afab-btn:active { transform: scale(.92); }
+.afab-menu { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.afab-item { display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; color: #fff; font-weight: 800; font-size: .9rem; text-decoration: none !important; cursor: pointer; animation: rise .3s var(--ease) both; }
+.afab-item span { padding: 7px 13px; border-radius: 999px; background: rgba(30, 10, 16, .85); backdrop-filter: blur(6px); }
+.afab-item i { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--primary); box-shadow: var(--shadow); }
+.afab-item.strong i { background: var(--primary); color: #fff; }
+
+/* Bouton Administration dans l'en-tête de la boutique */
+.hbtn-admin { display: none;  align-items: center; gap: 7px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--primary); color: var(--on-primary) !important; font-weight: 800; font-size: .85rem; text-decoration: none !important; transition: transform .18s var(--ease), box-shadow .18s; }
+.hbtn-admin:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+@media (min-width: 900px) { .hbtn-admin { display: inline-flex; } }

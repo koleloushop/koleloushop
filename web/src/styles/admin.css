@@ -137,3 +137,13 @@
 .adm-img:hover .adm-cap, .adm-img:focus-visible .adm-cap { opacity: 1; }
 .adm-gallery.big { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 @media (hover: none) { .adm-img .adm-cap { opacity: 1; } }
+
+/* Actions rapides du tableau de bord : défilantes sur mobile */
+.adm-main > .adm-quick { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; max-width: none; padding: 2px 12px 6px; scroll-padding-inline: 12px; scroll-snap-type: x proximity; }
+.adm-quick::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) { .adm-main > .adm-quick { margin-inline: -20px; padding-inline: 20px; scroll-padding-inline: 20px; } }
+@media (min-width: 900px) { .adm-main > .adm-quick { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; overflow: visible; } }
+.adm-quick-btn { flex: none; scroll-snap-align: start; display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--text); font-weight: 800; font-size: .88rem; text-decoration: none !important; transition: transform .18s var(--ease), box-shadow .18s, background .18s; }
+.adm-quick-btn:hover { transform: translateY(-2px); box-shadow: var(--shadow); background: var(--tint); }
+.adm-quick-btn.strong { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.adm-quick-btn.strong:hover { filter: brightness(1.12); background: var(--primary); }
