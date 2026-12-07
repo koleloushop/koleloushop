@@ -1060,5 +1060,76 @@ export const MESSAGE_TEMPLATES = [
     "pushBody": "À vérifier : {{products}}"
    }
   }
+ },
+ {
+  "event": "review.request",
+  "audience": "customer",
+  "emailEnabled": true,
+  "pushEnabled": true,
+  "inAppEnabled": true,
+  "isMarketing": false,
+  "isEssential": false,
+  "variables": [
+   "name",
+   "number"
+  ],
+  "content": {
+   "en": {
+    "subject": "How was your order {{number}}?",
+    "body": "Hello {{name}},\n\nYour order arrived a few days ago. A short review helps other customers and helps us improve. It takes one minute.",
+    "button": "Leave a review",
+    "pushTitle": "How was your order?",
+    "pushBody": "Hello {{name}}, tell us what you think."
+   },
+   "es": {
+    "subject": "¿Qué tal su pedido {{number}}?",
+    "body": "Hola {{name}},\n\nSu pedido llegó hace unos días. Una breve opinión ayuda a otros clientes y nos ayuda a mejorar. Solo toma un minuto.",
+    "button": "Dejar una opinión",
+    "pushTitle": "¿Qué tal su pedido?",
+    "pushBody": "Hola {{name}}, cuéntenos qué le parece."
+   },
+   "fr": {
+    "subject": "Que pensez-vous de votre commande {{number}} ?",
+    "body": "Bonjour {{name}},\n\nVotre commande est arrivée il y a quelques jours. Un petit avis aide les autres clientes et nous aide à nous améliorer. Cela prend une minute.",
+    "button": "Donner mon avis",
+    "pushTitle": "Que pensez-vous de votre commande ?",
+    "pushBody": "Bonjour {{name}}, dites-nous ce que vous en pensez."
+   }
+  }
+ },
+ {
+  "event": "newsletter.welcome",
+  "audience": "customer",
+  "emailEnabled": true,
+  "pushEnabled": false,
+  "inAppEnabled": false,
+  "isMarketing": false,
+  "isEssential": true,
+  "variables": [
+   "name"
+  ],
+  "content": {
+   "en": {
+    "subject": "Welcome to {{store}}",
+    "body": "Thank you for subscribing. You will hear from us about new arrivals and good deals. You can unsubscribe at any time with the link at the bottom of our e-mails.",
+    "button": "Visit the shop",
+    "pushTitle": "Welcome",
+    "pushBody": "Thank you for subscribing."
+   },
+   "es": {
+    "subject": "Bienvenida a {{store}}",
+    "body": "Gracias por suscribirse. Le avisaremos de las novedades y las buenas ofertas. Puede darse de baja en cualquier momento con el enlace al pie de nuestros correos.",
+    "button": "Visitar la tienda",
+    "pushTitle": "Bienvenida",
+    "pushBody": "Gracias por suscribirse."
+   },
+   "fr": {
+    "subject": "Bienvenue chez {{store}}",
+    "body": "Merci de votre inscription. Nous vous écrirons pour les nouveautés et les bons plans. Vous pouvez vous désinscrire à tout moment avec le lien en bas de nos e-mails.",
+    "button": "Visiter la boutique",
+    "pushTitle": "Bienvenue",
+    "pushBody": "Merci de votre inscription."
+   }
+  }
  }
 ];

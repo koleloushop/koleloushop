@@ -17,9 +17,12 @@ export class MarketingService implements OnModuleInit {
 
   async subscribe(email: string, locale: string, source: string, ip: string) {
     const address = email.trim().toLowerCase();
+    const before = await this.db.newsletterSubscriber.findUnique({ where: { email: address } });
     await this.db.newsletterSubscriber.upsert({ where: { email: address }, create: { email: address, locale }, update: { unsubscribedAt: null, locale } });
     const user = await this.db.user.findUnique({ where: { email: address } });
     await this.db.consent.create({ data: { email: address, userId: user?.id, type: 'marketing_email', granted: true, source, ip } });
+    // e-mail de bienvenue seulement a la premiere inscription (ou a une reinscription), jamais en double
+    if (!before || before.unsubscribedAt) await this.notify.send('newsletter.welcome', { userId: user?.id, email: address, locale, path: '/' });
     return { ok: true };
   }
 

@@ -18,7 +18,7 @@ import { TO_SHIP } from '../modules/orders/orders.service';
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-export const JOB_NAMES = ['release-reservations', 'publish', 'campaigns', 'abandoned-carts', 'back-in-stock', 'price-drops', 'unshipped', 'daily-summary', 'clearance', 'compliance', 'cleanup'] as const;
+export const JOB_NAMES = ['release-reservations', 'publish', 'campaigns', 'abandoned-carts', 'review-requests', 'back-in-stock', 'price-drops', 'unshipped', 'daily-summary', 'clearance', 'compliance', 'cleanup'] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
 /**
@@ -59,7 +59,7 @@ export class JobsService implements OnModuleInit {
   }
 
   @Cron('0 10 * * * *') async everyHour() {
-    for (const n of ['abandoned-carts', 'back-in-stock', 'price-drops', 'unshipped', 'daily-summary'] as const) await this.scheduled(n, HOUR);
+    for (const n of ['abandoned-carts', 'review-requests', 'back-in-stock', 'price-drops', 'unshipped', 'daily-summary'] as const) await this.scheduled(n, HOUR);
   }
 
   @Cron('0 20 3 * * *', { timeZone: TZ }) async everyNight() {
@@ -72,6 +72,7 @@ export class JobsService implements OnModuleInit {
       publish: () => this.publish(),
       campaigns: () => this.campaigns(),
       'abandoned-carts': () => this.abandonedCarts(),
+      'review-requests': () => this.reviewRequests(),
       'back-in-stock': () => this.backInStock(),
       'price-drops': () => this.priceDrops(),
       unshipped: () => this.unshipped(),
@@ -109,6 +110,22 @@ export class JobsService implements OnModuleInit {
       const view = await this.carts.view(cart, cart.locale);
       if (!view.count) continue;
       await this.notify.send('cart.abandoned', { userId: cart.userId, email: cart.email, locale: cart.locale, path: '/cart', vars: { items: view.items.filter((i) => i.quantity > 0).map((i) => i.name).slice(0, 4).join(', ') } });
+      sent++;
+    }
+    return sent;
+  }
+
+  /** Demande d'avis 5 a 12 jours apres la livraison, une seule fois par commande, aux clientes avec compte. */
+  private async reviewRequests() {
+    if (!(await this.settings.enabled('reviews'))) return 0;
+    const orders = await this.db.order.findMany({
+      where: { status: 'DELIVERED', userId: { not: null }, deliveredAt: { lte: new Date(Date.now() - 5 * DAY), gte: new Date(Date.now() - 12 * DAY) } },
+      take: 100,
+    });
+    let sent = 0;
+    for (const o of orders) {
+      if (!(await this.once(`review-request:${o.id}`))) continue;
+      await this.lifecycle.notifyCustomer(o, 'review.request');
       sent++;
     }
     return sent;

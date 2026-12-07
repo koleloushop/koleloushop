@@ -11,7 +11,7 @@ import { PageHead } from '@/components/admin/ui';
 type Obj = Record<string, unknown>;
 type Settings = Record<string, Obj>;
 interface Flag { key: string; enabled: boolean; label: string; version: string }
-const JOBS = ['release-reservations', 'publish', 'campaigns', 'abandoned-carts', 'back-in-stock', 'price-drops', 'unshipped', 'daily-summary', 'clearance', 'compliance', 'cleanup'];
+const JOBS = ['release-reservations', 'publish', 'campaigns', 'abandoned-carts', 'review-requests', 'back-in-stock', 'price-drops', 'unshipped', 'daily-summary', 'clearance', 'compliance', 'cleanup'];
 const dollars = (c: unknown) => (c === null || c === undefined || c === '' ? '' : Number((Number(c) / 100).toFixed(2)));
 const cents = (d: unknown) => Math.round(Number(d || 0) * 100);
 const str = (v: unknown) => String(v ?? '');
