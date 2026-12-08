@@ -52,9 +52,9 @@ export function DeptCard({ c, href, t, i }: { c: Category; href: string; t: TFn;
 /** Vitrine éditoriale : 3 grandes photos (beauté, cuisine, soin). */
 export function Showcase({ title, categories, p, t }: { title: string; categories: Category[]; p: (path: string) => string; t: TFn }) {
   const tiles = [
-    { img: '/img/showcase/beaute.webp', key: 'beauty', to: deptLink(categories, 'sparkles', '/departments') },
-    { img: '/img/showcase/cuisine.webp', key: 'kitchen', to: deptLink(categories, 'pot', '/departments') },
-    { img: '/img/showcase/soin.webp', key: 'care', to: `/search?q=${encodeURIComponent(t('home.show.care.q'))}` },
+    { img: '/img/showcase/beaute.webp', focus: '30% 30%', key: 'beauty', to: deptLink(categories, 'sparkles', '/departments') },
+    { img: '/img/showcase/cuisine.webp', focus: '50% 40%', key: 'kitchen', to: deptLink(categories, 'pot', '/departments') },
+    { img: '/img/showcase/soin.webp', focus: '50% 35%', key: 'care', to: `/search?q=${encodeURIComponent(t('home.show.care.q'))}` },
   ];
   return (
     <section className="section">
@@ -62,7 +62,7 @@ export function Showcase({ title, categories, p, t }: { title: string; categorie
         {title && <div className="section-head"><h2>{title}</h2></div>}
         <div className="showcase">
           {tiles.map((x, i) => (
-            <Link key={x.key} href={p(x.to)} className={`show-tile rise ${i === 0 ? 'big' : ''}`} style={{ ['--i' as string]: i }}>
+            <Link key={x.key} href={p(x.to)} className={`show-tile rise ${i === 0 ? 'big' : ''}`} style={{ ['--i' as string]: i, ['--focus' as string]: x.focus }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={x.img} alt="" loading="lazy" decoding="async" />
               <span className="show-shade" />
@@ -107,7 +107,7 @@ export function Lookbook({ title, text, categories, p, t }: { title: string; tex
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/img/looks/${l.img}.webp`} alt={t(`home.looks.${l.key}`)} loading="lazy" decoding="async" />
               <span className="look-tag">{t(`home.looks.${l.key}`)}</span>
-              <span className="look-shop"><Icon name="bag" size={15} />{t('home.looks.shop')}</span>
+              <span className="look-shop" aria-label={t('home.looks.shop')}><Icon name="bag" size={15} /><span className="look-shop-txt">{t('home.looks.shop')}</span></span>
             </Link>
           ))}
         </div>

@@ -37,7 +37,7 @@ export function ProductCard({ p, i = 0, wishlist = true }: { p: P; i?: number; w
         </button>
       )}
       <Link href={link} className="pimg" aria-label={p.name} tabIndex={-1}>
-        {p.image ? <Pic image={p.image} alt={p.name} /> : <div className="art"><ProductArt name={p.name} id={p.id} /></div>}
+        <Pic image={p.image} alt={p.name} fallback={<div className="art"><ProductArt name={p.name} id={p.id} /></div>} />
       </Link>
       <div className="pbody">
         {p.brand && <span className="pbrand">{p.brand}</span>}

@@ -3,13 +3,15 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 
-export interface Slide { eyebrow: string; title: string; text: string; button: string; href: string; image: string; mobile?: string; tone?: 'dark' | 'light' }
+/** `focus` : partie de la photo à garder visible sur mobile (CSS object-position, ex. '50% 80%' pour un visage bas). */
+export interface Slide { eyebrow: string; title: string; text: string; button: string; href: string; image: string; mobile?: string; focus?: string; tone?: 'dark' | 'light' }
 
 const DURATION = 6500;
 
 /**
  * Grand bandeau photo de l'accueil : défilement automatique (pause au survol),
  * glissement au doigt sur mobile, flèches sur ordinateur, barre de progression animée.
+ * Sur mobile, la photo est en haut et le texte dans un panneau dessous : il ne couvre jamais un visage.
  */
 export function HeroSlider({ slides, labels }: { slides: Slide[]; labels: { prev: string; next: string; go: string } }) {
   const [i, setI] = useState(0);
@@ -43,7 +45,7 @@ export function HeroSlider({ slides, labels }: { slides: Slide[]; labels: { prev
       onKeyDown={(e) => { if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1); }}
     >
       {slides.map((s, k) => (
-        <div key={k} className={`hslide ${k === i ? 'on' : ''} ${s.tone === 'light' ? 'light' : ''}`} aria-hidden={k !== i} role="group" aria-label={`${k + 1} / ${n}`}>
+        <div key={k} className={`hslide ${k === i ? 'on' : ''} ${s.tone === 'light' ? 'light' : ''}`} style={s.focus ? { ['--focus' as string]: s.focus } : undefined} aria-hidden={k !== i} role="group" aria-label={`${k + 1} / ${n}`}>
           <picture>
             {s.mobile && <source media="(max-width: 899px)" srcSet={s.mobile} />}
             {/* eslint-disable-next-line @next/next/no-img-element */}

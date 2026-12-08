@@ -213,7 +213,7 @@ export default function CheckoutPage() {
           <h3>{t('cart.summary')}</h3>
           {cart.items.map((i) => (
             <div className="mini-line" key={i.variantId}>
-              <span className="thumb">{i.image ? <Pic image={i.image} sizes="52px" /> : <ProductArt name={i.name} id={i.productId} />}<span className="q">{i.quantity}</span></span>
+              <span className="thumb"><Pic image={i.image} sizes="52px" fallback={<ProductArt name={i.name} id={i.productId} />} /><span className="q">{i.quantity}</span></span>
               <span className="grow small"><b>{i.name}</b><div className="muted xs">{Object.values(i.options || {}).join(' · ')}</div></span>
               <b className="small">{money(i.lineCents)}</b>
             </div>

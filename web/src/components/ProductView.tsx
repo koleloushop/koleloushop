@@ -91,12 +91,12 @@ export function ProductView({ p, features }: { p: ProductDetail; features: Recor
       <div className="pdp">
         <div className="gallery rise">
           <div className="main">
-            {shown ? <Pic key={shown.url} image={shown} alt={gallery[img]?.alt || p.name} sizes="(min-width: 900px) 50vw, 100vw" eager /> : <div className="art"><ProductArt name={p.name} id={p.id} /></div>}
+            <Pic key={shown?.url ?? 'none'} image={shown} alt={gallery[img]?.alt || p.name} sizes="(min-width: 900px) 50vw, 100vw" eager fallback={<div className="art"><ProductArt name={p.name} id={p.id} /></div>} />
             <button className={`fav ${fav ? 'on' : ''}`} aria-pressed={fav} aria-label={t('nav.favorites')} onClick={async () => { const on = await wl.toggle(p.id); toast.push(on ? t('wishlist.added') : t('wishlist.removed')); }}><Icon name="heart" size={20} /></button>
           </div>
           {gallery.length > 1 && (
             <div className="thumbs">
-              {gallery.map((g, i) => <button key={i} className={i === img ? 'on' : ''} onClick={() => setImg(i)} aria-label={`${i + 1}`}><Pic image={g} sizes="64px" /></button>)}
+              {gallery.map((g, i) => <button key={i} className={i === img ? 'on' : ''} onClick={() => setImg(i)} aria-label={`${i + 1}`}><Pic image={g} sizes="64px" fallback={<ProductArt name={p.name} id={p.id} />} /></button>)}
             </div>
           )}
         </div>

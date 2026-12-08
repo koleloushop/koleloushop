@@ -64,7 +64,7 @@ export function SearchBox({ autoFocus, onDone }: { autoFocus?: boolean; onDone?:
           {data.products.length > 0 && <h4>{t('search.products')}</h4>}
           {data.products.map((p) => (
             <Link key={p.id} href={href(`/products/${p.slug}`)} onClick={done}>
-              <span className="thumb" style={{ width: 44, height: 44 }}>{p.image ? <Pic image={p.image} sizes="44px" /> : <ProductArt name={p.name} id={p.id} />}</span>
+              <span className="thumb" style={{ width: 44, height: 44 }}><Pic image={p.image} sizes="44px" fallback={<ProductArt name={p.name} id={p.id} />} /></span>
               <span className="grow"><div className="t truncate">{p.name}</div><div className="s">{money(p.priceCents)}</div></span>
             </Link>
           ))}

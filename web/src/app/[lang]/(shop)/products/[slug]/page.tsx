@@ -6,7 +6,7 @@ import { makeT } from '@/lib/translate';
 import { ProductView } from '@/components/ProductView';
 import { ProductRow } from '@/components/ProductCard';
 import { Icon } from '@/components/Icon';
-import { imgUrl } from '@/components/Pic';
+import { imgUrl } from '@/lib/img';
 import type { ProductDetail } from '@/lib/types';
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string; slug: string }> }): Promise<Metadata> {

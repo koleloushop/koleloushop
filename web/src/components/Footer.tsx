@@ -8,11 +8,14 @@ export function Footer({ boot, lang, t }: { boot: Bootstrap; lang: string; t: TF
   const s = boot.settings.store;
   const p = (path: string) => `/${lang}${path}`;
   const socials = Object.entries(s.socials || {}).filter(([, v]) => v);
+  // Liens d'aide : menu « pied de page » de l'admin, complété sans doublon (FAQ, suivi, contact).
+  const known = new Set(boot.menus.footer.map((m) => m.href.replace(/\/$/, '')));
+  const extra = [{ href: '/faq', label: t('nav.faq') }, { href: '/track', label: t('track.title') }, { href: '/contact', label: t('nav.contact') }].filter((x) => !known.has(x.href));
   return (
     <footer className="footer">
       <div className="container">
         <div className="foot-grid">
-          <div className="col">
+          <div className="col foot-brand">
             <Logo light={s.logoUrl} dark={s.logoDarkUrl} name={s.name} height={36} />
             <p className="muted small" style={{ maxWidth: 320 }}>{t('footer.tagline')}</p>
             {socials.length > 0 && (
@@ -28,13 +31,10 @@ export function Footer({ boot, lang, t }: { boot: Bootstrap; lang: string; t: TF
           <div>
             <h4>{t('nav.help')}</h4>
             <ul>
-              {boot.menus.footer.map((m) => <li key={m.href}><Link href={p(m.href)}>{m.label}</Link></li>)}
-              <li><Link href={p('/faq')}>{t('nav.faq')}</Link></li>
-              <li><Link href={p('/track')}>{t('track.title')}</Link></li>
-              <li><Link href={p('/contact')}>{t('nav.contact')}</Link></li>
+              {[...boot.menus.footer, ...extra].map((m) => <li key={m.href}><Link href={p(m.href)}>{m.label}</Link></li>)}
             </ul>
           </div>
-          <div className="col">
+          <div className="col foot-news">
             <h4 style={{ margin: 0 }}>{t('footer.newsletter')}</h4>
             <Newsletter />
             <p className="hint">{t('footer.newsletterNote')}</p>

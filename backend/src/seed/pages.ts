@@ -50,15 +50,15 @@ export const HOME_BLOCKS: HomeBlock[] = [
     fr: { eyebrow: 'Nouvelle boutique', title: 'Beauté, cuisine et bons plans au même endroit', text: 'Préparés avec soin et expédiés depuis les États-Unis.', button: 'Découvrir' },
     en: { eyebrow: 'Now open', title: 'Beauty, kitchen and great finds in one place', text: 'Packed with care and shipped from the USA.', button: 'Shop now' },
     es: { eyebrow: 'Ya abierta', title: 'Belleza, cocina y ofertas en un solo lugar', text: 'Preparado con cuidado y enviado desde EE. UU.', button: 'Comprar' } } },
-  { type: 'promises', config: {}, content: {
-    fr: { items: [{ icon: 'truck', title: 'Expédié en 2 jours' }, { icon: 'shield', title: 'Paiement sécurisé' }, { icon: 'return', title: 'Retours 30 jours' }, { icon: 'chat', title: 'À votre écoute' }] },
-    en: { items: [{ icon: 'truck', title: 'Ships in 2 days' }, { icon: 'shield', title: 'Secure payment' }, { icon: 'return', title: '30-day returns' }, { icon: 'chat', title: 'We are here to help' }] },
-    es: { items: [{ icon: 'truck', title: 'Envío en 2 días' }, { icon: 'shield', title: 'Pago seguro' }, { icon: 'return', title: 'Devoluciones 30 días' }, { icon: 'chat', title: 'Le ayudamos' }] } } },
   { type: 'categories', config: {}, content: { fr: { title: 'Nos rayons' }, en: { title: 'Shop by department' }, es: { title: 'Nuestras secciones' } } },
   ...HOME_EXTRA_BLOCKS,
   { type: 'products', config: { source: 'featured', limit: 8 }, content: { fr: { title: 'À ne pas manquer' }, en: { title: "Don't miss" }, es: { title: 'No se lo pierda' } } },
   { type: 'collection', config: { collectionKey: 'new', limit: 8 }, content: { fr: { title: 'Nouveautés' }, en: { title: 'New arrivals' }, es: { title: 'Novedades' } } },
   { type: 'products', config: { source: 'best', limit: 8 }, content: { fr: { title: 'Meilleures ventes' }, en: { title: 'Best sellers' }, es: { title: 'Los más vendidos' } } },
   { type: 'collection', config: { collectionKey: 'under-10', limit: 8 }, content: { fr: { title: 'Moins de 10 $' }, en: { title: 'Under $10' }, es: { title: 'Menos de $10' } } },
+  { type: 'promises', config: {}, content: {
+    fr: { items: [{ icon: 'truck', title: 'Expédié en 2 jours' }, { icon: 'shield', title: 'Paiement sécurisé' }, { icon: 'return', title: 'Retours 30 jours' }, { icon: 'chat', title: 'À votre écoute' }] },
+    en: { items: [{ icon: 'truck', title: 'Ships in 2 days' }, { icon: 'shield', title: 'Secure payment' }, { icon: 'return', title: '30-day returns' }, { icon: 'chat', title: 'We are here to help' }] },
+    es: { items: [{ icon: 'truck', title: 'Envío en 2 días' }, { icon: 'shield', title: 'Pago seguro' }, { icon: 'return', title: 'Devoluciones 30 días' }, { icon: 'chat', title: 'Le ayudamos' }] } } },
   { type: 'newsletter', config: {}, content: { fr: { title: 'Recevez nos nouveautés' }, en: { title: 'Get our latest finds' }, es: { title: 'Reciba nuestras novedades' } } },
 ];

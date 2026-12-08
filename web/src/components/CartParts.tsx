@@ -31,7 +31,7 @@ export function CartLines({ cart, compact, onNavigate }: { cart: Cart; compact?:
         return (
           <div className="line rise" key={i.variantId}>
             <Link href={href(`/products/${i.slug}`)} onClick={onNavigate} className="thumb">
-              {i.image ? <Pic image={i.image} sizes="76px" /> : <ProductArt name={i.name} id={i.productId} />}
+              <Pic image={i.image} sizes="76px" fallback={<ProductArt name={i.name} id={i.productId} />} />
             </Link>
             <div className="grow" style={{ minWidth: 0 }}>
               <div className="spread" style={{ alignItems: 'flex-start' }}>

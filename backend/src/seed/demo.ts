@@ -98,19 +98,52 @@ export async function resetDemo(db: PrismaService) {
   return rows.length;
 }
 
-/** Ajoute à l'accueil les blocs « vitrine » et « inspiration coiffures » s'ils manquent (juste après les rayons). */
+/**
+ * Met l'accueil en forme : ajoute les blocs « vitrine » et « inspiration coiffures » s'ils manquent
+ * (juste après les rayons) et descend les 4 promesses (livraison, paiement, retours, écoute)
+ * en bas de page, juste avant la lettre d'information. Renvoie le nombre de blocs ajoutés.
+ */
 export async function dressHome(db: PrismaService) {
-  const page = await db.page.findUnique({ where: { key: 'home' }, include: { blocks: { orderBy: { position: 'asc' } } } });
+  const load = () => db.page.findUnique({ where: { key: 'home' }, include: { blocks: { orderBy: { position: 'asc' } } } });
+  let page = await load();
   if (!page) return 0;
-  const missing = HOME_EXTRA_BLOCKS.filter((b) => !page.blocks.some((x) => x.type === b.type));
-  if (!missing.length) return 0;
-  const anchor = page.blocks.find((b) => b.type === 'categories') ?? page.blocks[0];
-  const at = anchor ? anchor.position + 1 : 0;
-  await db.$transaction([
-    ...page.blocks.filter((b) => b.position >= at).map((b) => db.block.update({ where: { id: b.id }, data: { position: b.position + missing.length } })),
-    ...missing.map((b, i) => db.block.create({ data: { pageId: page.id, type: b.type, position: at + i, config: json(b.config), content: json(b.content) } })),
-  ]);
+  const missing = HOME_EXTRA_BLOCKS.filter((b) => !page!.blocks.some((x) => x.type === b.type));
+  if (missing.length) {
+    const anchor = page.blocks.find((b) => b.type === 'categories') ?? page.blocks[0];
+    const at = anchor ? anchor.position + 1 : 0;
+    await db.$transaction([
+      ...page.blocks.filter((b) => b.position >= at).map((b) => db.block.update({ where: { id: b.id }, data: { position: b.position + missing.length } })),
+      ...missing.map((b, i) => db.block.create({ data: { pageId: page!.id, type: b.type, position: at + i, config: json(b.config), content: json(b.content) } })),
+    ]);
+    page = await load();
+    if (!page) return missing.length;
+  }
+  // Promesses en haut de page (ancienne mise en page) : on les descend une seule fois, avant la newsletter.
+  const blocks = page.blocks;
+  const promises = blocks.find((b) => b.type === 'promises');
+  if (promises && blocks.indexOf(promises) <= 2) {
+    const rest = blocks.filter((b) => b.id !== promises.id);
+    const news = rest.findIndex((b) => b.type === 'newsletter');
+    rest.splice(news === -1 ? rest.length : news, 0, promises);
+    await db.$transaction(rest.map((b, i) => db.block.update({ where: { id: b.id }, data: { position: i } })));
+  }
   return missing.length;
+}
+
+/**
+ * Traite les photos restées « en attente » (file d'attente sans Redis ni worker au moment de l'envoi)
+ * ou en échec : sans cela elles n'ont pas d'adresse et s'affichent cassées dans la boutique.
+ */
+export async function repairMedia(db: PrismaService, media: MediaService) {
+  const stuck = await db.media.findMany({ where: { deletedAt: null, kind: 'image', OR: [{ status: { in: ['PENDING', 'PROCESSING', 'FAILED'] } }, { url: '' }] }, select: { id: true } });
+  let fixed = 0;
+  for (const m of stuck) {
+    await media.process(m.id); // ne lève pas d'erreur : un échec passe le média en FAILED avec le motif
+    const after = await db.media.findUnique({ where: { id: m.id }, select: { status: true, error: true } });
+    if (after?.status === 'READY') fixed++;
+    else console.warn(`  ! photo ${m.id} non traitee : ${after?.error ?? 'raison inconnue'}`);
+  }
+  return fixed;
 }
 
 /** Rayons du produit (slugs anglais) : tous ceux qui existent dans la boutique. */
@@ -127,11 +160,13 @@ async function main() {
     if (process.argv.includes('--fresh')) console.log(`${await resetDemo(db)} ancien(s) produit(s) de demonstration retire(s).`);
     const added = await dressHome(db);
     if (added) console.log(`${added} bloc(s) ajoute(s) a l'accueil (vitrine, inspiration coiffures).`);
+    const media = app.get(MediaService);
+    const fixed = await repairMedia(db, media);
+    if (fixed) console.log(`${fixed} photo(s) en attente traitee(s) : elles s'affichent maintenant dans la boutique.`);
     if (await db.product.count({ where: { isDemo: true } })) return console.log('Les produits de demonstration sont deja la (npm run db:demo -- --fresh pour les remplacer par la version avec photos).');
     const admin = await db.user.findFirst({ where: { isStaff: true } });
     if (!admin) throw new Error('Lancez d\'abord : npm run db:seed');
     const products = app.get(ProductsService);
-    const media = app.get(MediaService);
     const inventory = app.get(InventoryService);
     const uploaded = new Map<string, string>();
 
@@ -141,6 +176,9 @@ async function main() {
       if (!existsSync(file)) throw new Error(`Photo manquante : assets/demo/${name}.jpg`);
       const buffer = readFileSync(file);
       const m = await media.upload({ buffer, size: buffer.length, originalname: `${name}.jpg`, mimetype: 'image/jpeg' } as Express.Multer.File, admin.id);
+      // Traitement immédiat : la boutique n'attend pas un worker Redis pour afficher la photo.
+      const saved = await db.media.findUnique({ where: { id: m.id }, select: { status: true, url: true } });
+      if (saved?.status !== 'READY' || !saved.url) await media.process(m.id);
       uploaded.set(name, m.id);
       return m.id;
     };
