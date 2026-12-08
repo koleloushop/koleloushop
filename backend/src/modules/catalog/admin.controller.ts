@@ -99,8 +99,10 @@ export class AdminCatalogController {
   @Can('catalog.write') @Post('categories')
   async createCategory(@Body() dto: CategoryDto) {
     if (!dto.translations?.length) throw new BadRequestException('Au moins une traduction est requise');
-    const { translations, startsAt, endsAt, ...rest } = dto;
-    const c = await this.db.category.create({ data: { ...rest, ...this.dates(dto) } });
+    const { translations, startsAt, endsAt, position, ...rest } = dto;
+    // Sans ordre precis, le nouveau rayon se place a la fin de son niveau.
+    const pos = position ?? (await this.db.category.count({ where: { parentId: rest.parentId ?? null, deletedAt: null } }));
+    const c = await this.db.category.create({ data: { ...rest, position: pos, ...this.dates(dto) } });
     await this.categoryTranslations(c.id, translations);
     return this.db.category.findUnique({ where: { id: c.id }, include: { translations: true } });
   }
@@ -117,8 +119,8 @@ export class AdminCatalogController {
   @Can('catalog.write') @Patch('categories/:id')
   async updateCategory(@Param('id') id: string, @Body() dto: CategoryDto) {
     await this.assertParent(id, dto.parentId);
-    const { translations, startsAt, endsAt, ...rest } = dto;
-    await this.db.category.update({ where: { id }, data: { ...rest, ...this.dates(dto) } });
+    const { translations, startsAt, endsAt, position, ...rest } = dto;
+    await this.db.category.update({ where: { id }, data: { ...rest, ...(position !== null && position !== undefined ? { position } : {}), ...this.dates(dto) } });
     if (translations) await this.categoryTranslations(id, translations);
     return this.db.category.findUnique({ where: { id }, include: { translations: true } });
   }

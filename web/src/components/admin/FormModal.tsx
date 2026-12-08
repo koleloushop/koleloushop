@@ -1,10 +1,10 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorText } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useToast } from '@/lib/toast';
 import { Modal } from '../Modal';
-import { FormFields, toBody, toForm, type FieldSpec, type Values } from './form';
+import { FormFields, toBody, toForm, translateForm, type FieldSpec, type Values } from './form';
 
 /** Fenêtre de formulaire prête à l'emploi : champs décrits par configuration, enregistrement et erreurs gérés. */
 export function FormModal({ open, onClose, title, fields, row, defaults, onSubmit, wide, extra, submitLabel }: {
@@ -16,10 +16,19 @@ export function FormModal({ open, onClose, title, fields, row, defaults, onSubmi
   const locales = languages.filter((l) => l.isActive).map((l) => l.code);
   const [values, setValues] = useState<Values>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) setValues({ ...toForm(fields, row || null, locales), ...(row ? {} : defaults || {}) }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, row]);
+  const initial = useRef<Values | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const v = { ...toForm(fields, row || null, locales), ...(row ? {} : defaults || {}) };
+    initial.current = v; setValues(v);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [open, row]);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true);
-    try { await onSubmit(toBody(fields, values), values); toast.ok(t('common.saved')); onClose(); } catch (err) { toast.error(errorText(err)); }
+    try {
+      const full = await translateForm(fields, values, initial.current, languages);
+      await onSubmit(toBody(fields, full), full); toast.ok(t('common.saved')); onClose();
+    } catch (err) { toast.error(errorText(err)); }
     setBusy(false);
   };
   return (

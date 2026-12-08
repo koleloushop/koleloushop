@@ -46,7 +46,7 @@ export class MarketingService implements OnModuleInit {
     const campaign = await this.db.campaign.findUnique({ where: { id } });
     if (!campaign) throw new NotFoundException();
     if (campaign.status === 'sent' || campaign.status === 'sending') throw new BadRequestException('Campagne deja envoyee');
-    if (!asObject(asObject(campaign.content).en).title) throw new BadRequestException('Le texte anglais (titre et message) est requis');
+    if (!Object.values(asObject(campaign.content)).some((c) => asObject(c).title)) throw new BadRequestException('Le titre et le message de la campagne sont requis');
     if (scheduledAt && new Date(scheduledAt) > new Date()) return this.db.campaign.update({ where: { id }, data: { status: 'scheduled', scheduledAt: new Date(scheduledAt) } });
     const claimed = await this.db.campaign.updateMany({ where: { id, status: { in: ['draft', 'scheduled'] } }, data: { status: 'sending' } });
     if (claimed.count) await this.queue.add('campaign.send', { id }, { attempts: 1 });

@@ -1,15 +1,21 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { setDefaultContentLocale } from '../../common/i18n';
 import { asObject, json } from '../../common/json';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SETTING_DEFAULTS } from './settings.defaults';
 
 /** Reglages et modules actifs, lus en base avec un cache court. */
 @Injectable()
-export class SettingsService {
+export class SettingsService implements OnModuleInit {
   private cache = new Map<string, { at: number; value: unknown }>();
   private readonly ttl = 10_000;
 
   constructor(private readonly db: PrismaService) {}
+
+  /** Au demarrage : la langue par defaut sert de repli pour tous les textes du catalogue. */
+  async onModuleInit() {
+    await this.defaultLocale().catch(() => undefined);
+  }
 
   private async remember<T>(key: string, load: () => Promise<T>): Promise<T> {
     const hit = this.cache.get(key);
@@ -64,7 +70,9 @@ export class SettingsService {
   async defaultLocale(): Promise<string> {
     return this.remember('defaultLocale', async () => {
       const l = await this.db.language.findFirst({ where: { isDefault: true } });
-      return l?.code ?? 'en';
+      const code = l?.code ?? 'fr';
+      setDefaultContentLocale(code);
+      return code;
     });
   }
 

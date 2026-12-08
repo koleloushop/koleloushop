@@ -6,6 +6,8 @@ import { useToast } from '@/lib/toast';
 import { Icon } from '@/components/Icon';
 import { Modal, ConfirmModal } from '@/components/Modal';
 import { PageHead, Tabs, StatePager } from '@/components/admin/ui';
+import { I18nInput } from '@/components/admin/form';
+import { autoTranslate, contentLocales } from '@/lib/content-locale';
 import { mediaThumb, type MediaItem } from '@/components/admin/MediaPicker';
 import { PhotoStudio, FramePreview, type FrameRow, type MediaFull } from '@/components/admin/PhotoStudio';
 
@@ -162,7 +164,7 @@ export default function MediaPage() {
 function Detail({ media, folders, languages, trashTab, onClose, onStudio, onTrash, onRestore, onPurge, onSaved }: {
   media: MediaFull; folders: Folder[]; languages: string[]; trashTab: boolean; onClose: () => void; onStudio: () => void; onTrash: () => void; onRestore: () => void; onPurge: () => void; onSaved: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, languages: langs } = useI18n();
   const toast = useToast();
   const [full, setFull] = useState<(MediaFull & { products?: unknown[] }) | null>(null);
   const [alt, setAlt] = useState<Record<string, string>>(() => Object.fromEntries(languages.map((l) => [l, media.alt?.[l] || ''])));
@@ -171,7 +173,12 @@ function Detail({ media, folders, languages, trashTab, onClose, onStudio, onTras
   useEffect(() => { api<MediaFull & { products?: unknown[]; folderId?: string | null }>(`/admin/media/${media.id}`).then((m) => { setFull(m); setFolderId(m.folderId || ''); }).catch(() => undefined); }, [media.id]);
   const save = async () => {
     setSaving(true);
-    try { await api(`/admin/media/${media.id}`, { method: 'PATCH', body: { alt: Object.fromEntries(Object.entries(alt).filter(([, v]) => v.trim())), folderId: folderId || null } }); toast.ok(t('adm.saved')); onSaved(); }
+    try {
+      // Texte alternatif écrit en français, traduit dans les autres langues.
+      const { main, others } = contentLocales(langs);
+      const tr = (await autoTranslate({ alt: { value: alt, initial: media.alt || {} } }, main, others)).alt;
+      await api(`/admin/media/${media.id}`, { method: 'PATCH', body: { alt: Object.fromEntries(Object.entries(tr).filter(([, v]) => v.trim())), folderId: folderId || null } }); toast.ok(t('adm.saved')); onSaved();
+    }
     catch (e) { toast.error(errorText(e)); }
     setSaving(false);
   };
@@ -197,7 +204,7 @@ function Detail({ media, folders, languages, trashTab, onClose, onStudio, onTras
             </label>
             <div className="stack" style={{ gap: 8 }}>
               <b className="small">{t('adm.media.alt')}</b>
-              {languages.map((l) => <label key={l} className="row"><span className="badge" style={{ width: 34, justifyContent: 'center' }}>{l.toUpperCase()}</span><input className="input" value={alt[l] || ''} maxLength={140} placeholder={t('adm.media.altHint')} onChange={(e) => setAlt({ ...alt, [l]: e.target.value })} /></label>)}
+              <I18nInput value={alt} onChange={setAlt} placeholder={t('adm.media.altHint')} maxLength={140} />
             </div>
           </>}
         </div>
@@ -258,7 +265,7 @@ function Frames() {
 }
 
 function FrameForm({ frame, codes, onClose, onDone }: { frame: Partial<FrameRow>; codes: string[]; onClose: () => void; onDone: () => void }) {
-  const { t } = useI18n();
+  const { t, languages } = useI18n();
   const toast = useToast();
   const [name, setName] = useState<Record<string, string>>(() => Object.fromEntries(codes.map((c) => [c, frame.name?.[c] || ''])));
   const [style, setStyle] = useState(frame.style || 'line');
@@ -267,10 +274,12 @@ function FrameForm({ frame, codes, onClose, onDone }: { frame: Partial<FrameRow>
   const isNew = !frame.id;
   const preview = useMemo(() => ({ style, config: cfg }), [style, cfg]);
   const save = async () => {
-    const nm = Object.fromEntries(Object.entries(name).filter(([, v]) => v.trim()));
-    if (!Object.keys(nm).length) { toast.error(t('adm.frames.nameRequired')); return; }
+    if (!Object.values(name).some((v) => v.trim())) { toast.error(t('adm.frames.nameRequired')); return; }
     setBusy(true);
     try {
+      const { main, others } = contentLocales(languages);
+      const tr = (await autoTranslate({ name: { value: name, initial: (frame.name || {}) as Record<string, string> } }, main, others)).name;
+      const nm = Object.fromEntries(Object.entries(tr).filter(([, v]) => v.trim()));
       const body = { name: nm, style, config: cfg };
       if (isNew) await api('/admin/media/frames/styled', { method: 'POST', body }); else await api(`/admin/media/frames/${frame.id}`, { method: 'PATCH', body });
       toast.ok(t('adm.saved')); onDone();
@@ -282,7 +291,7 @@ function FrameForm({ frame, codes, onClose, onDone }: { frame: Partial<FrameRow>
     <Modal open onClose={onClose} title={isNew ? t('adm.frames.add') : t('adm.frames.edit')} footer={<><button className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button><button className="btn" onClick={save} disabled={busy}>{busy ? <span className="spinner" /> : t('common.save')}</button></>}>
       <div className="stack">
         <div style={{ width: 150, margin: '0 auto' }}><FramePreview frame={preview} /></div>
-        {codes.map((c) => <label key={c} className="row"><span className="badge" style={{ width: 34, justifyContent: 'center' }}>{c.toUpperCase()}</span><input className="input" maxLength={40} value={name[c] || ''} placeholder={t('adm.frames.name')} onChange={(e) => setName({ ...name, [c]: e.target.value })} /></label>)}
+        <I18nInput value={name} onChange={setName} placeholder={t('adm.frames.name')} maxLength={40} />
         <div className="row-wrap">{STYLES.map((s) => <button key={s} className={`chip ${style === s ? 'active' : ''}`} onClick={() => setStyle(s)}>{t(`adm.frames.style.${s}`)}</button>)}</div>
         <div className="row-wrap">{colors.map(([k, label]) => <label key={k} className="row small"><input type="color" className="st-color" value={cfg[k] || '#FFFFFF'} onChange={(e) => setCfg({ ...cfg, [k]: e.target.value.toUpperCase() })} />{label}</label>)}</div>
         {style === 'polaroid' && <input className="input" maxLength={32} value={cfg.caption || ''} placeholder={t('adm.frames.caption')} onChange={(e) => setCfg({ ...cfg, caption: e.target.value })} />}

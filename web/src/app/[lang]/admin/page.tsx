@@ -5,7 +5,8 @@ import { get } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { Icon } from '@/components/Icon';
-import { PageHead, Stat, StatusBadge, Tabs } from '@/components/admin/ui';
+import { Stat, StatusBadge, Tabs } from '@/components/admin/ui';
+import { SetupPill } from '@/components/admin/Setup';
 
 interface Dash {
   today: { orders: number; salesCents: number; averageCents: number }; week: { orders: number; salesCents: number }; month: { orders: number; salesCents: number };
@@ -16,52 +17,56 @@ interface Dash {
   topProducts: { productId: string; name: string; units: number; cents: number }[];
   newCustomers: number; searchesWithoutResult: { query: string; count: number }[];
 }
-interface Setup { done: number; total: number; steps: { key: string; label: string; done: boolean }[] }
 
+/**
+ * Tableau de bord : un en-tête simple (période + pastille de mise en route),
+ * une ligne de raccourcis, les chiffres clés et seulement ce qui demande une action.
+ */
 export default function Dashboard() {
   const { t, href, money, date } = useI18n();
   const { user, can } = useSession();
   const [days, setDays] = useState<'7' | '30' | '90'>('30');
   const [d, setD] = useState<Dash | null>(null);
-  const [setup, setSetup] = useState<Setup | null>(null);
 
   useEffect(() => { setD(null); void get<Dash>('/admin/dashboard', { days }).then(setD).catch(() => undefined); }, [days]);
-  useEffect(() => { void get<Setup>('/admin/setup').then(setSetup).catch(() => undefined); }, []);
 
   const max = Math.max(1, ...(d?.series.map((s) => s.cents) || [1]));
   const delta = d && d.previous.salesCents > 0 ? Math.round(((d.period.salesCents - d.previous.salesCents) / d.previous.salesCents) * 100) : null;
   const todo = d ? [
-    { k: 'toShip', icon: 'truck', label: t('adm.dash.toShip'), n: d.todo.toShip, to: '/admin/orders?toShip=1', tone: 'warn' as const },
-    { k: 'late', icon: 'clock', label: t('adm.dash.late'), n: d.todo.late, to: '/admin/orders?late=1', tone: 'danger' as const },
-    { k: 'msg', icon: 'chat', label: t('adm.dash.messages'), n: d.todo.unreadMessages, to: '/admin/messages', tone: 'warn' as const },
-    { k: 'ret', icon: 'return', label: t('adm.dash.returns'), n: d.todo.returns, to: '/admin/returns', tone: 'warn' as const },
-    { k: 'rev', icon: 'star', label: t('adm.dash.reviews'), n: d.todo.pendingReviews, to: '/admin/reviews', tone: 'warn' as const },
-    { k: 'low', icon: 'box', label: t('adm.dash.lowStock'), n: d.todo.lowStock, to: '/admin/inventory?filter=low', tone: 'warn' as const },
-    { k: 'exp', icon: 'calendar', label: t('adm.dash.expiring'), n: d.todo.expiringLots, to: '/admin/inventory?filter=expiring', tone: 'danger' as const },
-  ] : [];
+    { k: 'late', icon: 'clock', label: t('adm.dash.late'), n: d.todo.late, to: '/admin/orders?late=1', tone: 'danger' },
+    { k: 'exp', icon: 'calendar', label: t('adm.dash.expiring'), n: d.todo.expiringLots, to: '/admin/inventory?filter=expiring', tone: 'danger' },
+    { k: 'toShip', icon: 'truck', label: t('adm.dash.toShip'), n: d.todo.toShip, to: '/admin/orders?toShip=1', tone: 'warn' },
+    { k: 'msg', icon: 'chat', label: t('adm.dash.messages'), n: d.todo.unreadMessages, to: '/admin/messages', tone: 'warn' },
+    { k: 'ret', icon: 'return', label: t('adm.dash.returns'), n: d.todo.returns, to: '/admin/returns', tone: 'warn' },
+    { k: 'rev', icon: 'star', label: t('adm.dash.reviews'), n: d.todo.pendingReviews, to: '/admin/reviews', tone: 'warn' },
+    { k: 'low', icon: 'box', label: t('adm.dash.lowStock'), n: d.todo.lowStock, to: '/admin/inventory?filter=low', tone: 'warn' },
+  ].filter((x) => x.n > 0) : [];
+
+  const quick = [
+    { to: '/admin/products/new', icon: 'plus', label: t('bar.newProduct'), perm: 'catalog.write', strong: true },
+    { to: '/admin/products?express=1', icon: 'sparkles', label: t('bar.express'), perm: 'catalog.write' },
+    { to: '/admin/orders', icon: 'bag', label: t('bar.orders'), perm: 'orders.read' },
+    { to: '/admin/categories', icon: 'grid', label: t('bar.categories'), perm: 'catalog.write' },
+    { to: '/admin/coupons', icon: 'ticket', label: t('adm.n.coupons'), perm: 'marketing.manage' },
+  ].filter((x) => can(x.perm));
 
   return (
     <div className="stack">
-      <PageHead title={t('adm.dash.hello', { name: user?.firstName || '' })} sub={t('adm.dash.sub')} actions={<Tabs value={days} onChange={setDays} items={[{ key: '7', label: t('adm.dash.d7') }, { key: '30', label: t('adm.dash.d30') }, { key: '90', label: t('adm.dash.d90') }]} />} />
-
-      <div className="adm-quick rise">
-        {[
-          { to: '/admin/products/new', icon: 'plus', label: t('bar.newProduct'), perm: 'catalog.write', strong: true },
-          { to: '/admin/products?express=1', icon: 'sparkles', label: t('bar.express'), perm: 'catalog.write' },
-          { to: '/admin/categories', icon: 'grid', label: t('bar.categories'), perm: 'catalog.write' },
-          { to: '/admin/orders', icon: 'bag', label: t('bar.orders'), perm: 'orders.read' },
-          { to: '/admin/coupons', icon: 'ticket', label: t('adm.n.coupons'), perm: 'marketing.manage' },
-          { to: '/', icon: 'store', label: t('adm.viewShop'), perm: 'dashboard.read' },
-        ].filter((x) => can(x.perm)).map((x) => <Link key={x.to} href={href(x.to)} className={`adm-quick-btn ${x.strong ? 'strong' : ''}`}><Icon name={x.icon} size={18} />{x.label}</Link>)}
+      <div className="dash-head rise">
+        <div style={{ minWidth: 0 }}>
+          <h1>{t('adm.dash.hello', { name: user?.firstName || '' })}</h1>
+          <p className="muted small">{t('adm.dash.sub')}</p>
+        </div>
+        <div className="dash-tools">
+          <Tabs value={days} onChange={setDays} items={[{ key: '7', label: t('adm.dash.s7') }, { key: '30', label: t('adm.dash.s30') }, { key: '90', label: t('adm.dash.s90') }]} />
+          <SetupPill />
+        </div>
       </div>
 
-      {setup && setup.done < setup.total && (
-        <div className="card rise">
-          <div className="spread"><div className="card-title" style={{ margin: 0 }}><Icon name="spark" size={18} />{t('adm.setup.title')}</div><b className="small">{setup.done}/{setup.total}</b></div>
-          <div className="progress" style={{ margin: '10px 0' }}><i style={{ width: `${(setup.done / setup.total) * 100}%` }} /></div>
-          <div className="row-wrap">{setup.steps.filter((s) => !s.done).slice(0, 6).map((s) => <span key={s.key} className="badge badge-warn"><Icon name="alert" size={11} />{s.label}</span>)}</div>
-          <Link className="btn btn-soft btn-sm" style={{ marginTop: 12 }} href={href('/admin/settings')}>{t('adm.setup.go')}<Icon name="chev" size={15} /></Link>
-        </div>
+      {quick.length > 0 && (
+        <nav className="adm-quick rise" aria-label={t('adm.dash.shortcuts')}>
+          {quick.map((x) => <Link key={x.to} href={href(x.to)} className={`adm-quick-btn ${x.strong ? 'strong' : ''}`}><Icon name={x.icon} size={17} />{x.label}</Link>)}
+        </nav>
       )}
 
       {!d ? <div className="adm-stats">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 100 }} />)}</div> : (
@@ -73,16 +78,31 @@ export default function Dashboard() {
             <Stat icon="users" label={t('adm.dash.newCustomers')} value={d.newCustomers} />
           </div>
 
+          {/* À traiter : uniquement ce qui demande une action ; sinon une ligne rassurante. */}
+          {todo.length === 0 ? (
+            <div className="dash-clear rise"><span className="dash-clear-ico"><Icon name="check" size={16} /></span>{t('adm.dash.allClear')}</div>
+          ) : (
+            <div className="card rise">
+              <div className="card-title"><Icon name="bell" size={18} />{t('adm.dash.todo')}</div>
+              <div className="dash-todo">
+                {todo.map((x) => (
+                  <Link key={x.k} href={href(x.to)} className={`dash-todo-row ${x.tone}`}>
+                    <span className="dash-todo-ico"><Icon name={x.icon} size={16} /></span>
+                    <span className="grow">{x.label}</span>
+                    <b className="dash-todo-n">{x.n}</b>
+                    <Icon name="chev" size={15} />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="card">
-            <div className="spread"><div className="card-title" style={{ margin: 0 }}><Icon name="chart" size={18} />{t('adm.dash.sales')}</div><span className="muted xs">{t('adm.dash.goal', { percent: d.goal.percent, amount: money(d.goal.targetCents) })}</span></div>
+            <div className="spread" style={{ flexWrap: 'wrap', gap: '4px 12px' }}><div className="card-title" style={{ margin: 0, whiteSpace: 'nowrap' }}><Icon name="chart" size={18} />{t('adm.dash.sales')}</div><span className="muted xs">{t('adm.dash.goal', { percent: d.goal.percent, amount: money(d.goal.targetCents) })}</span></div>
             <div className="progress" style={{ margin: '10px 0 16px' }}><i style={{ width: `${Math.min(100, d.goal.percent)}%` }} /></div>
             <div className="adm-bars" role="img" aria-label={t('adm.dash.sales')}>
               {d.series.slice(-Number(days)).map((s, i) => <i key={s.day} title={`${date(s.day)} — ${money(s.cents)} · ${s.orders}`} style={{ height: `${Math.max(3, (s.cents / max) * 100)}%`, animationDelay: `${i * 12}ms` }} />)}
             </div>
-          </div>
-
-          <div className="adm-stats">
-            {todo.map((x) => <Stat key={x.k} icon={x.icon} label={x.label} value={x.n} tone={x.n > 0 ? x.tone : undefined} onClick={() => { window.location.href = href(x.to); }} />)}
           </div>
 
           <div className="adm-split">

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { asObject } from '../../common/json';
-import { FALLBACK_LOCALE, localized, pickTranslation } from '../../common/i18n';
+import { FALLBACK_LOCALE, localized, pickTranslation, setDefaultContentLocale } from '../../common/i18n';
 import { env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorefrontService } from '../catalog/storefront.service';
@@ -58,6 +58,7 @@ export class ContentService {
       this.settings.all(true), this.db.language.findMany({ where: { isActive: true }, orderBy: { position: 'asc' } }), this.settings.theme(),
       this.settings.features(), this.strings(locale), this.menus(locale), this.store.tree(locale), this.payments.available(),
     ]);
+    setDefaultContentLocale(languages.find((l) => l.isDefault)?.code);
     return { locale, settings, languages, theme: theme?.tokens ?? {}, features, strings, menus, categories, paymentProviders: providers, pushPublicKey: env().VAPID_PUBLIC_KEY ?? null };
   }
 

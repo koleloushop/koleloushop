@@ -43,7 +43,8 @@ export async function seed(app: INestApplicationContext, log: (m: string) => voi
     log(`Compte administrateur : ${email}${process.env.ADMIN_PASSWORD ? ' (mot de passe : ADMIN_PASSWORD)' : `\nMot de passe provisoire, a changer des la premiere connexion : ${password}`}`);
   }
 
-  const languages = [{ code: 'en', name: 'English', isDefault: true, position: 0 }, { code: 'es', name: 'Español', isDefault: false, position: 1 }, { code: 'fr', name: 'Français', isDefault: false, position: 2 }];
+  // Le francais est la langue par defaut (saisie des textes) ; modifiable dans Admin > Langues.
+  const languages = [{ code: 'fr', name: 'Français', isDefault: true, position: 0 }, { code: 'en', name: 'English', isDefault: false, position: 1 }, { code: 'es', name: 'Español', isDefault: false, position: 2 }];
   for (const l of languages) await db.language.upsert({ where: { code: l.code }, create: l, update: {} });
 
   // logo de la boutique

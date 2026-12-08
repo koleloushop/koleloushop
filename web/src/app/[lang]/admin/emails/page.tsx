@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { get, post, put, errorText } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { contentLocales, translateRecords } from '@/lib/content-locale';
+import { TranslationsToggle } from '@/components/admin/form';
 import { useToast } from '@/lib/toast';
 import { useSession } from '@/lib/session';
 import { useAdminList } from '@/lib/admin';
@@ -38,15 +40,18 @@ function Templates() {
   const [html, setHtml] = useState<{ subject: string; html: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [aud, setAud] = useState('');
-  const locales = languages.filter((l) => l.isActive);
   const load = useCallback(() => { get<Tpl[]>('/admin/marketing/templates').then(setRows).catch((e) => toast.error(errorText(e))); }, [toast]);
   useEffect(() => { load(); }, [load]);
-  const open = (r: Tpl) => { setEdit(r); setDraft(JSON.parse(JSON.stringify(r))); setLang(locale); setHtml(null); };
+  const { main, others } = contentLocales(languages);
+  const open = (r: Tpl) => { setEdit(r); setDraft(JSON.parse(JSON.stringify(r))); setLang(main); setHtml(null); };
   const upd = (patch: Partial<Tpl>) => setDraft((d) => (d ? { ...d, ...patch } : d));
   const setField = (k: string, v: string) => setDraft((d) => (d ? { ...d, content: { ...d.content, [lang]: { ...(d.content[lang] || {}), [k]: v } } } : d));
   const save = async () => {
     if (!draft) return; setBusy(true);
-    try { await put(`/admin/marketing/templates/${draft.event}`, { content: draft.content, emailEnabled: draft.emailEnabled, pushEnabled: draft.pushEnabled, inAppEnabled: draft.inAppEnabled }); toast.ok(t('common.saved')); setEdit(null); load(); } catch (e) { toast.error(errorText(e)); }
+    try {
+      // Textes écrits en français ; les autres langues sont retraduites si le français a changé (sauf retouches à la main).
+      const content = await translateRecords(draft.content as Record<string, Record<string, string>>, (edit?.content || {}) as Record<string, Record<string, string>>, [...KEYS], main, others, () => ({}));
+      await put(`/admin/marketing/templates/${draft.event}`, { content, emailEnabled: draft.emailEnabled, pushEnabled: draft.pushEnabled, inAppEnabled: draft.inAppEnabled }); toast.ok(t('common.saved')); setEdit(null); load(); } catch (e) { toast.error(errorText(e)); }
     setBusy(false);
   };
   const preview = async () => { if (!draft) return; try { await put(`/admin/marketing/templates/${draft.event}`, { content: draft.content }); setHtml(await get(`/admin/marketing/templates/${draft.event}/preview`, { locale: lang })); } catch (e) { toast.error(errorText(e)); } };
@@ -60,7 +65,7 @@ function Templates() {
         <div className="stack" style={{ gap: 8 }}>
           {list.map((r) => (
             <button key={r.event} className="card spread" style={{ padding: '12px 16px', textAlign: 'left', gap: 10 }} onClick={() => open(r)}>
-              <span style={{ minWidth: 0 }}><b>{t(`adm.emails.event.${r.event}`)}</b><span className="muted xs" style={{ display: 'block' }}>{r.content[locale]?.subject || r.content.en?.subject || r.event}</span></span>
+              <span style={{ minWidth: 0 }}><b>{t(`adm.emails.event.${r.event}`)}</b><span className="muted xs" style={{ display: 'block' }}>{r.content[locale]?.subject || r.content[main]?.subject || r.event}</span></span>
               <span className="row" style={{ flex: 'none' }}>
                 {r.isEssential && <span className="badge" title={t('adm.emails.essential')}><Icon name="lock" size={11} /></span>}
                 {r.emailEnabled && <span className="badge badge-primary"><Icon name="mail" size={11} /></span>}
@@ -80,7 +85,7 @@ function Templates() {
               <label className="row small"><span className="switch"><input type="checkbox" checked={draft.pushEnabled} onChange={(e) => upd({ pushEnabled: e.target.checked })} /><span /></span>{t('adm.emails.byPush')}</label>
               <label className="row small"><span className="switch"><input type="checkbox" checked={draft.inAppEnabled} onChange={(e) => upd({ inAppEnabled: e.target.checked })} /><span /></span>{t('adm.emails.inApp')}</label>
             </div>
-            <div className="chips">{locales.map((l) => <button key={l.code} className={`chip ${lang === l.code ? 'active' : ''}`} onClick={() => { setLang(l.code); setHtml(null); }}>{l.name}</button>)}</div>
+            <TranslationsToggle lang={lang} onLang={(l) => { setLang(l); setHtml(null); }} isFilled={(l) => KEYS.some((k) => (draft.content[l]?.[k] || '').trim())} />
             {KEYS.map((k) => (
               <label key={k} className="field"><span>{t(`adm.emails.f.${k}`)}</span>
                 {k === 'body' || k === 'pushBody' ? <textarea className="textarea" rows={k === 'body' ? 7 : 2} value={draft.content[lang]?.[k] || ''} onChange={(e) => setField(k, e.target.value)} readOnly={!canWrite} /> : <input className="input" value={draft.content[lang]?.[k] || ''} onChange={(e) => setField(k, e.target.value)} readOnly={!canWrite} />}

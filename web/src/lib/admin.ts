@@ -7,12 +7,12 @@ export function pick(v: unknown, locale: string, key = 'name'): string {
   if (!v) return '';
   if (typeof v === 'string') return v;
   if (Array.isArray(v)) {
-    const row = (v.find((x) => x?.locale === locale) || v.find((x) => x?.locale === 'en') || v[0]) as Record<string, unknown> | undefined;
+    const row = (v.find((x) => x?.locale === locale) || v.find((x) => x?.locale === 'fr') || v.find((x) => x?.locale === 'en') || v[0]) as Record<string, unknown> | undefined;
     return row ? String(row[key] ?? '') : '';
   }
   if (typeof v === 'object') {
     const o = v as Record<string, unknown>;
-    const x = o[locale] ?? o.en ?? Object.values(o)[0];
+    const x = o[locale] || o.fr || o.en || Object.values(o).find(Boolean);
     return typeof x === 'string' ? x : x && typeof x === 'object' ? String((x as Record<string, unknown>)[key] ?? '') : '';
   }
   return String(v);

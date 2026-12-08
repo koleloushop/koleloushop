@@ -7,6 +7,8 @@ import { useSession } from '@/lib/session';
 import { Icon } from '@/components/Icon';
 import { Fiche, type FicheField } from '@/components/Fiche';
 import { PageHead } from '@/components/admin/ui';
+import { SetupCard, refreshSetup } from '@/components/admin/Setup';
+import { autoTranslate, contentLocales } from '@/lib/content-locale';
 import { useTheme, type ThemeMode } from '@/lib/theme';
 import type { User } from '@/lib/types';
 
@@ -20,10 +22,14 @@ const str = (v: unknown) => String(v ?? '');
 
 /** Un groupe de réglages = une fiche fermée par défaut ; « Modifier » ouvre les champs. */
 function Group({ group, title, icon, settings, fields, read, write, reload, canEdit }: {
-  group: string; title: string; icon: string; settings: Settings; fields: FicheField[]; read: (v: Obj) => Obj; write: (flat: Obj, current: Obj) => Obj; reload: () => void; canEdit: boolean;
+  group: string; title: string; icon: string; settings: Settings; fields: FicheField[]; read: (v: Obj) => Obj; write: (flat: Obj, current: Obj) => Obj | Promise<Obj>; reload: () => void; canEdit: boolean;
 }) {
   const cur = settings[group] || {};
-  return <Fiche title={title} icon={icon} canEdit={canEdit} fields={fields} values={read(cur)} onSave={async (flat) => { await patch(`/admin/settings/${group}`, write(flat, cur)); reload(); }} />;
+  return (
+    <div id={`g-${group}`} style={{ scrollMarginTop: 80 }}>
+      <Fiche title={title} icon={icon} canEdit={canEdit} fields={fields} values={read(cur)} onSave={async (flat) => { await patch(`/admin/settings/${group}`, await write(flat, cur)); reload(); void refreshSetup(); }} />
+    </div>
+  );
 }
 
 /**
@@ -61,17 +67,23 @@ export default function SettingsPage() {
   const [running, setRunning] = useState('');
   const load = useCallback(() => { if (!canEdit) return; get<Settings>('/admin/settings').then(setS).catch((e) => toast.error(errorText(e))); }, [toast, canEdit]);
   useEffect(() => { load(); if (canEdit) get<Flag[]>('/admin/features').then(setFlags).catch(() => undefined); }, [load, canEdit]);
-  useEffect(() => { if (window.location.hash === '#prefs') document.getElementById('prefs')?.scrollIntoView({ behavior: 'smooth' }); }, [s]);
+  /* Ancres #prefs, #setup, #g-store... : défilement doux une fois la page chargée. */
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  }, [s]);
   const toggle = async (f: Flag) => { try { await patch(`/admin/features/${f.key}`, { enabled: !f.enabled }); setFlags((x) => x.map((y) => (y.key === f.key ? { ...y, enabled: !f.enabled } : y))); } catch (e) { toast.error(errorText(e)); } };
   const run = async (name: string) => { setRunning(name); try { await post(`/admin/jobs/${name}/run`); toast.ok(t('adm.settings.jobDone')); } catch (e) { toast.error(errorText(e)); } setRunning(''); };
   if (!canEdit) return <div className="stack"><PageHead title={t('adm.settings.title')} sub={t('adm.prefs.sub')} /><div style={{ maxWidth: 640 }}><DisplayPrefs /></div></div>;
   if (!s) return <div className="skeleton" style={{ height: 360, borderRadius: 20 }} />;
   const codes = languages.filter((l) => l.isActive).map((l) => l.code);
+  const { main: mainLang, others: otherLangs } = contentLocales(languages);
   const p = { settings: s, reload: load, canEdit };
 
   return (
     <div className="stack">
       <PageHead title={t('adm.settings.title')} sub={t('adm.settings.sub')} />
+      <SetupCard />
       <div className="adm-split">
         <div className="stack">
           <DisplayPrefs />
@@ -97,10 +109,15 @@ export default function SettingsPage() {
               { key: 'handlingDays', label: t('adm.settings.handling'), type: 'number', hint: t('adm.settings.handlingHint') }, { key: 'freeShippingBar', label: t('adm.settings.freeBar'), type: 'number', hint: t('adm.settings.freeBarHint') },
               { key: 'originState', label: t('adm.settings.origin'), hint: t('adm.settings.originHint') },
               { key: 'vacOn', label: t('adm.settings.vacation'), type: 'switch', hint: t('adm.settings.vacationHint') }, { key: 'vacUntil', label: t('adm.settings.vacUntil'), type: 'text', placeholder: 'YYYY-MM-DD' }, { key: 'vacExtra', label: t('adm.settings.vacExtra'), type: 'number' },
-              ...codes.map((c) => ({ key: `vacMsg_${c}`, label: `${t('adm.settings.vacMsg')} (${c.toUpperCase()})`, type: 'text' as const, span2: true })),
+              { key: 'vacMsg', label: t('adm.settings.vacMsg'), type: 'text' as const, span2: true, hint: t('adm.i18n.autoHint') },
             ]}
-            read={(v) => { const vac = (v.vacation as Obj) || {}; const msg = (vac.message as Obj) || {}; return { handlingDays: v.handlingDays, freeShippingBar: dollars(v.freeShippingBarCents), originState: v.originState, vacOn: vac.enabled, vacUntil: vac.until ? str(vac.until).slice(0, 10) : '', vacExtra: vac.extraDays, ...Object.fromEntries(codes.map((c) => [`vacMsg_${c}`, str(msg[c])])) }; }}
-            write={(f) => ({ handlingDays: Number(f.handlingDays || 0), freeShippingBarCents: cents(f.freeShippingBar), originState: str(f.originState).toUpperCase(), vacation: { enabled: !!f.vacOn, until: f.vacUntil ? new Date(`${f.vacUntil}T23:59:59`).toISOString() : null, extraDays: Number(f.vacExtra || 0), message: Object.fromEntries(codes.map((c) => [c, str(f[`vacMsg_${c}`])]).filter(([, m]) => m)) } })} />
+            read={(v) => { const vac = (v.vacation as Obj) || {}; const msg = (vac.message as Obj) || {}; return { handlingDays: v.handlingDays, freeShippingBar: dollars(v.freeShippingBarCents), originState: v.originState, vacOn: vac.enabled, vacUntil: vac.until ? str(vac.until).slice(0, 10) : '', vacExtra: vac.extraDays, vacMsg: str(msg[mainLang]) }; }}
+            write={async (f, current) => {
+              // Message de vacances saisi en français, traduit dans les autres langues actives.
+              const old = (((current.vacation as Obj) || {}).message || {}) as Record<string, string>;
+              const msg = (await autoTranslate({ m: { value: { ...old, [mainLang]: str(f.vacMsg) }, initial: old } }, mainLang, otherLangs)).m;
+              return { handlingDays: Number(f.handlingDays || 0), freeShippingBarCents: cents(f.freeShippingBar), originState: str(f.originState).toUpperCase(), vacation: { enabled: !!f.vacOn, until: f.vacUntil ? new Date(`${f.vacUntil}T23:59:59`).toISOString() : null, extraDays: Number(f.vacExtra || 0), message: str(f.vacMsg) ? Object.fromEntries(Object.entries(msg).filter(([l, m]) => m && codes.includes(l))) : {} } };
+            }} />
 
           <Group {...p} group="checkout" title={t('adm.settings.checkout')} icon="bag"
             fields={[

@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { del, get, patch, post, put, errorText } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useToast } from '@/lib/toast';
@@ -8,7 +8,8 @@ import { pick } from '@/lib/admin';
 import { trName } from '@/lib/admin-tr';
 import { Icon } from '@/components/Icon';
 import { ConfirmModal, Modal } from '@/components/Modal';
-import { ImageField } from '@/components/admin/form';
+import { I18nInput, ImageField, TranslationsToggle } from '@/components/admin/form';
+import { autoTranslate, contentLocales, translateRecords, type I18nMap } from '@/lib/content-locale';
 import { RichText } from '@/components/admin/RichText';
 import { EntityPicker } from '@/components/admin/Pickers';
 import { DataTable, PageHead, StatusBadge, Tabs } from '@/components/admin/ui';
@@ -67,17 +68,25 @@ function Pages() {
 function PageForm({ page, codes, onClose, onDone }: { page: PageRow | null; codes: string[]; onClose: () => void; onDone: () => void }) {
   const { t, languages } = useI18n();
   const toast = useToast();
-  const [lang, setLang] = useState(codes[0]);
-  const [tr, setTr] = useState<Record<string, PageTr>>(() => Object.fromEntries(codes.map((c) => [c, page?.translations.find((x) => x.locale === c) || { locale: c, title: '', slug: '', body: '', seoTitle: '', seoDescription: '' }])));
+  const { main, others } = contentLocales(languages);
+  const [lang, setLang] = useState(main);
+  const blankPage = (c: string): PageTr => ({ locale: c, title: '', slug: '', body: '', seoTitle: '', seoDescription: '' });
+  const [tr, setTr] = useState<Record<string, PageTr>>(() => Object.fromEntries(codes.map((c) => [c, page?.translations.find((x) => x.locale === c) || blankPage(c)])));
+  const initialTr = useRef(tr);
   const [status, setStatus] = useState(page?.status || 'draft');
   const [publishAt, setPublishAt] = useState(page?.publishAt ? new Date(new Date(page.publishAt).getTime() - new Date(page.publishAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
   const [busy, setBusy] = useState(false);
   const cur = tr[lang];
   const set = (patchTr: Partial<PageTr>) => setTr((x) => ({ ...x, [lang]: { ...x[lang], ...patchTr } }));
   const save = async () => {
-    const translations = Object.values(tr).filter((x) => x.title.trim()).map((x) => ({ locale: x.locale, title: x.title.trim(), slug: x.slug.trim() || slugify(x.title), body: x.body, seoTitle: x.seoTitle || undefined, seoDescription: x.seoDescription || undefined }));
-    if (!translations.length) { toast.error(t('adm.content.titleRequired')); return; }
+    if (!tr[main]?.title.trim() && !Object.values(tr).some((x) => x.title.trim())) { toast.error(t('adm.content.titleRequired')); return; }
     setBusy(true);
+    // Le français suffit : titre, texte et SEO sont traduits dans les autres langues.
+    const full = await translateRecords(tr as unknown as Record<string, Obj>, initialTr.current as unknown as Record<string, Obj>, ['title', 'body', 'seoTitle', 'seoDescription'], main, others, (l) => blankPage(l) as unknown as Obj) as unknown as Record<string, PageTr>;
+    setTr(full);
+    const ordered = [full[main], ...others.map((l) => full[l])].filter(Boolean);
+    const translations = ordered.filter((x) => x.title.trim()).map((x) => ({ locale: x.locale, title: x.title.trim(), slug: x.slug.trim() || slugify(x.title), body: x.body, seoTitle: x.seoTitle || undefined, seoDescription: x.seoDescription || undefined }));
+    if (!translations.length) { toast.error(t('adm.content.titleRequired')); setBusy(false); return; }
     try {
       const body: Obj = { status, publishAt: status === 'scheduled' && publishAt ? new Date(publishAt).toISOString() : undefined, translations };
       if (page) await patch(`/admin/pages/${page.id}`, body); else await post('/admin/pages', { ...body, key: slugify(translations[0].title), type: 'custom' });
@@ -88,7 +97,7 @@ function PageForm({ page, codes, onClose, onDone }: { page: PageRow | null; code
   return (
     <Modal open onClose={onClose} wide title={page ? t('common.edit') : t('adm.content.addPage')} footer={<><button className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button><button className="btn" onClick={save} disabled={busy}>{busy ? <span className="spinner" /> : t('common.save')}</button></>}>
       <div className="stack">
-        <div className="chips">{codes.map((c) => <button key={c} className={`chip ${lang === c ? 'active' : ''}`} onClick={() => setLang(c)}>{languages.find((l) => l.code === c)?.name || c}{tr[c].title.trim() ? ' ✓' : ''}</button>)}</div>
+        <TranslationsToggle lang={lang} onLang={setLang} isFilled={(l) => !!tr[l]?.title.trim()} />
         <label className="field"><span>{t('adm.content.pageTitle')}</span><input className="input" value={cur.title} onChange={(e) => set({ title: e.target.value })} /></label>
         <label className="field"><span>{t('adm.content.slug')}</span><input className="input" value={cur.slug} placeholder={slugify(cur.title)} onChange={(e) => set({ slug: slugify(e.target.value) })} /></label>
         <div className="field"><span>{t('adm.content.body')}</span><RichText key={lang} value={cur.body} onChange={(h) => set({ body: h })} minHeight={200} /></div>
@@ -172,7 +181,9 @@ function BlockForm({ block, pageId, onClose, onDone }: { block: Partial<Block>; 
     for (const c of codes) { const v = { ...((block.content?.[c] as Obj) || {}) }; if (Array.isArray(v.items)) v.items = (v.items as { title?: string; text?: string }[]).map((i) => `${i.title || ''} | ${i.text || ''}`).join('\n'); out[c] = v; }
     return out;
   });
-  const [lang, setLang] = useState(codes[0]);
+  const { main, others } = contentLocales(languages);
+  const [lang, setLang] = useState(main);
+  const initialContent = useRef(content);
   const [collections, setCollections] = useState<Obj[]>([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => { get<Obj[]>('/admin/catalog/collections').then(setCollections).catch(() => undefined); }, []);
@@ -181,9 +192,12 @@ function BlockForm({ block, pageId, onClose, onDone }: { block: Partial<Block>; 
   const save = async () => {
     setBusy(true);
     try {
+      // Textes saisis en français, traduits dans les autres langues (sauf corrections faites à la main).
+      const full = await translateRecords<Obj>(content, initialContent.current, spec.content, main, others, () => ({}));
+      setContent(full);
       const out: Record<string, Obj> = {};
       for (const c of codes) {
-        const v: Obj = {}; for (const k of spec.content) { const raw = String(content[c]?.[k] ?? '').trim(); if (!raw) continue; v[k] = k === 'items' ? raw.split(/\n+/).map((l) => { const [a, ...b] = l.split('|'); return { title: a.trim(), text: b.join('|').trim() }; }).filter((i) => i.title) : raw; }
+        const v: Obj = {}; for (const k of spec.content) { const raw = String(full[c]?.[k] ?? '').trim(); if (!raw) continue; v[k] = k === 'items' ? raw.split(/\n+/).map((l) => { const [a, ...b] = l.split('|'); return { title: a.trim(), text: b.join('|').trim() }; }).filter((i) => i.title) : raw; }
         if (Object.keys(v).length) out[c] = v;
       }
       const body = { type, isActive: active, config: cfg, content: out };
@@ -198,7 +212,7 @@ function BlockForm({ block, pageId, onClose, onDone }: { block: Partial<Block>; 
       <div className="stack">
         {!block.id && <div className="adm-gallery" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))' }}>{Object.entries(BLOCKS).map(([k, v]) => <button key={k} className="card" style={{ padding: 10, display: 'grid', placeItems: 'center', gap: 4, borderColor: type === k ? 'var(--primary)' : undefined, background: type === k ? 'var(--tint)' : undefined }} onClick={() => { setType(k); setCfg({}); }}><Icon name={v.icon} size={22} /><small><b>{t(`adm.block.${k}`)}</b></small></button>)}</div>}
         <p className="muted small" style={{ margin: 0 }}>{t(`adm.block.${type}.hint`)}</p>
-        <div className="chips">{codes.map((c) => <button key={c} className={`chip ${lang === c ? 'active' : ''}`} onClick={() => setLang(c)}>{languages.find((l) => l.code === c)?.name || c}</button>)}</div>
+        <TranslationsToggle lang={lang} onLang={setLang} isFilled={(l) => spec.content.some((k) => String(content[l]?.[k] ?? '').trim())} />
         {spec.content.map((k) => (
           <label key={k} className="field"><span>{t(`adm.block.f.${k}`)}</span>
             {spec.area?.includes(k) ? <textarea className="textarea" rows={k === 'items' ? 5 : 3} value={String(cur[k] ?? '')} placeholder={k === 'items' ? t('adm.block.itemsHint') : undefined} onChange={(e) => setC(k, e.target.value)} /> : <input className="input" value={String(cur[k] ?? '')} onChange={(e) => setC(k, e.target.value)} />}
@@ -225,7 +239,6 @@ function Menus() {
   const { can } = useSession();
   const toast = useToast();
   const canWrite = can('content.manage');
-  const codes = languages.filter((l) => l.isActive).map((l) => l.code);
   const [menus, setMenus] = useState<Menu[] | null>(null);
   const [key, setKey] = useState('main');
   const [items, setItems] = useState<MenuItem[]>([]);
@@ -242,7 +255,19 @@ function Menus() {
   const upd = (i: number, p: Partial<MenuItem>) => { setItems((x) => x.map((it, j) => (j === i ? { ...it, ...p } : it))); setDirty(true); };
   const options = (type: string) => (type === 'category' ? cats.filter((c) => !c.parentId).map((c) => ({ v: String(c.id), l: trName(c, locale) })) : type === 'collection' ? cols.map((c) => ({ v: String(c.key), l: trName(c, locale) })) : type === 'page' ? pages.map((p) => ({ v: p.key, l: trName(p as unknown as Obj, locale, 'title') })) : []);
   const move = (i: number, d: number) => { const a = [...items]; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; setItems(a); setDirty(true); };
-  const save = async () => { setBusy(true); try { await put(`/admin/menus/${key}`, { items }); toast.ok(t('common.saved')); setDirty(false); setMenus((m) => (m || []).map((x) => (x.key === key ? { ...x, items } : x))); } catch (e) { toast.error(errorText(e)); } setBusy(false); };
+  const save = async () => {
+    setBusy(true);
+    try {
+      // Libellés saisis en français, traduits dans les autres langues.
+      const { main, others } = contentLocales(languages);
+      const before = menus?.find((m) => m.key === key)?.items || [];
+      const tr = await autoTranslate(Object.fromEntries(items.map((it, i) => [String(i), { value: (it.label || {}) as I18nMap, initial: (before[i]?.label || {}) as I18nMap }])), main, others);
+      const next = items.map((it, i) => ({ ...it, label: tr[String(i)] || it.label }));
+      await put(`/admin/menus/${key}`, { items: next });
+      setItems(next); toast.ok(t('common.saved')); setDirty(false); setMenus((m) => (m || []).map((x) => (x.key === key ? { ...x, items: next } : x)));
+    } catch (e) { toast.error(errorText(e)); }
+    setBusy(false);
+  };
   if (!menus) return <div className="skeleton" style={{ height: 200, borderRadius: 18 }} />;
   return (
     <div className="stack">
@@ -255,7 +280,7 @@ function Menus() {
               {it.type === 'link' ? <input className="input" style={{ flex: '1 1 160px', minHeight: 42 }} value={it.target || ''} placeholder="/search" disabled={!canWrite} onChange={(e) => upd(i, { target: e.target.value })} /> : <select className="select" style={{ flex: '1 1 160px', minHeight: 42 }} value={it.target || ''} disabled={!canWrite} onChange={(e) => upd(i, { target: e.target.value })}><option value="">—</option>{options(it.type).map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}</select>}
               {canWrite && <span className="row"><button className="btn btn-icon btn-sm btn-ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label="↑"><Icon name="up" size={15} /></button><button className="btn btn-icon btn-sm btn-ghost" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label="↓"><Icon name="down" size={15} /></button><button className="btn btn-icon btn-sm btn-danger-soft" onClick={() => { setItems(items.filter((_, j) => j !== i)); setDirty(true); }} aria-label={t('common.delete')}><Icon name="trash" size={15} /></button></span>}
             </div>
-            <div className="row-wrap">{codes.map((c) => <label key={c} className="row" style={{ flex: '1 1 150px' }}><span className="badge">{c.toUpperCase()}</span><input className="input" style={{ minHeight: 42 }} value={it.label?.[c] || ''} readOnly={!canWrite} onChange={(e) => upd(i, { label: { ...(it.label || {}), [c]: e.target.value } })} /></label>)}</div>
+            <I18nInput value={it.label || {}} onChange={(label) => canWrite && upd(i, { label })} placeholder={t('adm.menu.label')} />
           </div>
         ))}
       </div>

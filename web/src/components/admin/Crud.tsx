@@ -8,7 +8,7 @@ import { useAdminList } from '@/lib/admin';
 import { Icon } from '../Icon';
 import { Modal, ConfirmModal } from '../Modal';
 import { DataTable, PageHead, StatePager, Toolbar, useSearch, type Column } from './ui';
-import { FormFields, toBody, toForm, type FieldSpec, type Values } from './form';
+import { FormFields, toBody, toForm, type FieldSpec, type Values, translateForm } from './form';
 
 export type Row = { id: string } & Record<string, unknown>;
 export interface CrudConfig {
@@ -39,20 +39,22 @@ export function Crud({ cfg }: { cfg: CrudConfig }) {
   const toast = useToast();
   const [q, dq, setQ] = useSearch();
   const { data, reload, page, setPage } = useAdminList<Row>(cfg.path, { ...(cfg.query || {}), q: cfg.search ? dq : undefined }, { paged: cfg.paged === true });
-  const [edit, setEdit] = useState<{ row: Row | null; values: Values } | null>(null);
+  const [edit, setEdit] = useState<{ row: Row | null; values: Values; initial: Values } | null>(null);
   const [drop, setDrop] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const locales = languages.filter((l) => l.isActive).map((l) => l.code);
   const canWrite = can(cfg.perm);
 
-  const open = (row: Row | null) => setEdit({ row, values: { ...toForm(cfg.fields, row ? (cfg.prepare ? cfg.prepare(row) : row) : null, locales), ...(row ? {} : cfg.defaults || {}) } });
+  const open = (row: Row | null) => { const values = { ...toForm(cfg.fields, row ? (cfg.prepare ? cfg.prepare(row) : row) : null, locales), ...(row ? {} : cfg.defaults || {}) }; setEdit({ row, values, initial: values }); };
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!edit) return;
     setBusy(true);
     try {
-      let body = toBody(cfg.fields, edit.values);
-      if (cfg.beforeSave) body = cfg.beforeSave(body, edit.values, edit.row);
+      // Le français suffit : les autres langues sont traduites ici, avant l'envoi.
+      const values = await translateForm(cfg.fields, edit.values, edit.initial, languages);
+      let body = toBody(cfg.fields, values);
+      if (cfg.beforeSave) body = cfg.beforeSave(body, values, edit.row);
       if (edit.row) await (cfg.update === 'PATCH' ? patch : put)(`${cfg.path}/${edit.row.id}`, body); else await post(cfg.path, body);
       setEdit(null); toast.ok(t('common.saved')); void reload();
     } catch (err) { toast.error(errorText(err)); } finally { setBusy(false); }

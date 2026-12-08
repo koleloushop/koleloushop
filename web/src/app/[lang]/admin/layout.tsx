@@ -8,6 +8,7 @@ import { useBootstrapClient } from '@/components/BootstrapContext';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { AdminSearch } from '@/components/admin/AdminSearch';
+import { useSetup } from '@/components/admin/Setup';
 
 interface Item { to: string; icon: string; label: string; perm: string }
 interface Group { title: string; items: Item[] }
@@ -16,6 +17,9 @@ interface Group { title: string; items: Item[] }
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const { t, href } = useI18n();
   const { user, ready, can, logout } = useSession();
+  /* Pastille sur « Réglages » : nombre d'étapes de mise en route restantes. */
+  const setup = useSetup();
+  const setupLeft = setup ? setup.total - setup.done : 0;
   const boot = useBootstrapClient();
   const path = usePathname();
   const router = useRouter();
@@ -87,7 +91,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       {groups.map((g) => (
         <div key={g.title} className="adm-group">
           <div className="adm-group-title">{g.title}</div>
-          {g.items.map((i) => <Link key={i.to} href={href(i.to)} className={`adm-link ${active(i.to) ? 'active' : ''}`}><Icon name={i.icon} size={18} /><span>{i.label}</span></Link>)}
+          {g.items.map((i) => <Link key={i.to} href={href(i.to)} className={`adm-link ${active(i.to) ? 'active' : ''}`}><Icon name={i.icon} size={18} /><span>{i.label}</span>{i.to === '/admin/settings' && setupLeft > 0 && <span className="adm-dot" title={t('adm.setup.left', { n: setupLeft })}>{setupLeft}</span>}</Link>)}
         </div>
       ))}
     </nav>

@@ -145,14 +145,15 @@ export class ProductsService {
 
   problems(p: Prisma.ProductGetPayload<{ include: typeof adminInclude }>): string[] {
     const out: string[] = [];
-    const en = p.translations.find((t) => t.locale === 'en');
-    if (!en?.name) out.push('Nom en anglais manquant');
+    // Le nom est saisi dans la langue par defaut ; les autres langues en sont traduites.
+    if (!p.translations.some((t) => t.name?.trim())) out.push('Nom du produit manquant');
     if (!p.variants.some((v) => v.isActive && v.priceCents > 0)) out.push('Aucune variante active avec un prix');
     if (p.translations.some((t) => t.isAiDraft)) out.push('Texte propose par l\'IA a relire et valider');
     const values = asObject(p.attributes);
     for (const a of p.attributeSet?.attributes ?? [])
       if (a.requiredToPublish && (values[a.key] === undefined || values[a.key] === '')) out.push(`Champ obligatoire : ${localized(a.label, 'fr')}`);
-    if (p.prop65 && !en?.warning) out.push('Avertissement Californie (Prop 65) manquant');
+    // Prop 65 : l'avertissement doit exister en anglais (traduction automatique ou saisie dans « Traductions »).
+    if (p.prop65 && !p.translations.find((t) => t.locale === 'en')?.warning) out.push('Avertissement Californie (Prop 65) en anglais manquant');
     return out;
   }
 

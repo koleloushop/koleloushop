@@ -6,6 +6,7 @@ import { Icon } from '../Icon';
 import { MediaPicker, mediaThumb } from './MediaPicker';
 import { EntityPicker } from './Pickers';
 import { fileUrl } from '@/lib/format';
+import { autoTranslate, contentLocales, type I18nMap } from '@/lib/content-locale';
 
 export type FieldType = 'text' | 'email' | 'url' | 'number' | 'money' | 'select' | 'switch' | 'textarea' | 'date' | 'datetime' | 'color' | 'tags' | 'i18n' | 'i18n-area' | 'multi' | 'image' | 'products' | 'variants';
 export interface FieldSpec {
@@ -47,7 +48,8 @@ export function toBody(fields: FieldSpec[], v: Values): Values {
     const x = v[f.key];
     switch (f.type) {
       case 'money': out[f.key] = toCents(x as string); break;
-      case 'number': out[f.key] = x === '' || x === null || x === undefined ? (f.required ? 0 : null) : Number(x); break;
+      // « Ordre » laissé vide : on ne l'envoie pas (la base met sa valeur par défaut) ; ailleurs, vide = effacer (null).
+      case 'number': out[f.key] = x === '' || x === null || x === undefined ? (f.required ? 0 : f.key === 'position' ? undefined : null) : Number(x); break;
       case 'date': out[f.key] = x ? new Date(`${x}T00:00:00`).toISOString() : null; break;
       case 'datetime': out[f.key] = x ? new Date(String(x)).toISOString() : null; break;
       case 'i18n': case 'i18n-area': out[f.key] = Object.fromEntries(Object.entries((x || {}) as Record<string, string>).filter(([, s]) => s && s.trim())); break;
@@ -61,9 +63,7 @@ export function toBody(fields: FieldSpec[], v: Values): Values {
 
 /** Génère les champs d'un formulaire à partir de leur description. */
 export function FormFields({ fields, values, onChange, editing }: { fields: FieldSpec[]; values: Values; onChange: (v: Values) => void; editing?: boolean }) {
-  const { languages } = useI18n();
   const set = (k: string, x: unknown) => onChange({ ...values, [k]: x });
-  const locales = languages.filter((l) => l.isActive).map((l) => l.code);
   return (
     <div className="form-grid cols-2">
       {fields.filter((f) => !f.when || f.when(values)).map((f) => {
@@ -83,16 +83,7 @@ export function FormFields({ fields, values, onChange, editing }: { fields: Fiel
           case 'image': input = <ImageField value={String(values[f.key] ?? '')} onChange={(x) => set(f.key, x)} />; break;
           case 'tags': input = <TagsInput value={(values[f.key] as string[]) || []} onChange={(x) => set(f.key, x)} placeholder={f.placeholder} />; break;
           case 'multi': input = <div className="chips" style={{ flexWrap: 'wrap', overflow: 'visible' }}>{f.options?.map((o) => { const on = ((values[f.key] as string[]) || []).includes(o.value); return <button type="button" key={o.value} className={`chip ${on ? 'active' : ''}`} onClick={() => set(f.key, on ? (values[f.key] as string[]).filter((x) => x !== o.value) : [...((values[f.key] as string[]) || []), o.value])}>{o.label}</button>; })}</div>; break;
-          case 'i18n': case 'i18n-area': input = (
-            <div className="col" style={{ gap: 8 }}>
-              {locales.map((l) => { const cur = ((values[f.key] || {}) as Record<string, string>)[l] ?? ''; const upd = (s: string) => set(f.key, { ...((values[f.key] || {}) as Record<string, string>), [l]: s }); return (
-                <div key={l} className="row" style={{ alignItems: f.type === 'i18n-area' ? 'flex-start' : 'center' }}>
-                  <span className="badge" style={{ minWidth: 34, justifyContent: 'center' }}>{l.toUpperCase()}</span>
-                  {f.type === 'i18n-area' ? <textarea className="textarea" rows={3} value={cur} onChange={(e) => upd(e.target.value)} /> : <input className="input" value={cur} onChange={(e) => upd(e.target.value)} />}
-                </div>
-              ); })}
-            </div>
-          ); break;
+          case 'i18n': case 'i18n-area': input = <I18nInput value={(values[f.key] || {}) as I18nMap} onChange={(x) => set(f.key, x)} area={f.type === 'i18n-area'} required={f.required} placeholder={f.placeholder} />; break;
           default: input = <input className="input" type={f.type || 'text'} value={String(values[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)} {...common} />;
         }
         return (
@@ -105,6 +96,83 @@ export function FormFields({ fields, values, onChange, editing }: { fields: Fiel
       })}
     </div>
   );
+}
+
+/**
+ * Champ multilingue : on écrit seulement dans la langue par défaut (le français au départ).
+ * Les autres langues sont traduites automatiquement à l'enregistrement ; le bouton « Traductions »
+ * permet de les voir et de les corriger à la main.
+ */
+export function I18nInput({ value, onChange, area, required, placeholder, rows = 3, maxLength }: {
+  value: I18nMap; onChange: (v: I18nMap) => void; area?: boolean; required?: boolean; placeholder?: string; rows?: number; maxLength?: number;
+}) {
+  const { t, languages } = useI18n();
+  const { main, others } = contentLocales(languages);
+  const [open, setOpen] = useState(false);
+  const v = value || {};
+  const upd = (l: string, x: string) => onChange({ ...v, [l]: x });
+  const done = others.filter((l) => (v[l] || '').trim()).length;
+  const box = (l: string, ph?: string) => (area
+    ? <textarea className="textarea" rows={rows} value={v[l] ?? ''} onChange={(e) => upd(l, e.target.value)} placeholder={ph} maxLength={maxLength} required={l === main && required} />
+    : <input className="input" value={v[l] ?? ''} onChange={(e) => upd(l, e.target.value)} placeholder={ph} maxLength={maxLength} required={l === main && required} />);
+  return (
+    <div className="i18n-field">
+      {box(main, placeholder)}
+      {others.length > 0 && (
+        <button type="button" className="i18n-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          <Icon name="globe" size={13} />
+          <span>{t('adm.i18n.translations')} · {others.map((l) => l.toUpperCase()).join(', ')}</span>
+          <span className={`i18n-state ${done === others.length ? 'ok' : ''}`}>{done === others.length ? t('adm.i18n.ready') : t('adm.i18n.auto')}</span>
+          <Icon name={open ? 'up' : 'down'} size={13} />
+        </button>
+      )}
+      {open && (
+        <div className="i18n-others">
+          {others.map((l) => (
+            <div key={l} className="row" style={{ alignItems: area ? 'flex-start' : 'center' }}>
+              <span className="badge i18n-badge">{l.toUpperCase()}</span>
+              {box(l, t('adm.i18n.autoPh'))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Bouton « Traductions » pour les formulaires rangés par langue (pages, blocs, produits) :
+ * replié, on édite le français ; ouvert, on peut choisir une autre langue pour la corriger.
+ */
+export function TranslationsToggle({ lang, onLang, isFilled }: { lang: string; onLang: (l: string) => void; isFilled: (l: string) => boolean }) {
+  const { t, languages } = useI18n();
+  const { main, others } = contentLocales(languages);
+  const [open, setOpen] = useState(lang !== main);
+  if (!others.length) return null;
+  const all = others.every(isFilled);
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <button type="button" className="i18n-toggle" onClick={() => { setOpen((o) => !o); onLang(main); }} aria-expanded={open}>
+        <Icon name="globe" size={13} /><span>{t('adm.i18n.translations')} · {others.map((l) => l.toUpperCase()).join(', ')}</span>
+        <span className={`i18n-state ${all ? 'ok' : ''}`}>{all ? t('adm.i18n.ready') : t('adm.i18n.auto')}</span>
+        <Icon name={open ? 'up' : 'down'} size={13} />
+      </button>
+      {open && (
+        <div className="chips">
+          {[main, ...others].map((l) => <button type="button" key={l} className={`chip ${lang === l ? 'active' : ''}`} onClick={() => onLang(l)}>{languages.find((x) => x.code === l)?.name || l.toUpperCase()}{l !== main && !isFilled(l) ? ' •' : ''}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Avant l'enregistrement : traduit les champs multilingues du formulaire dans les autres langues actives. */
+export async function translateForm(fields: FieldSpec[], values: Values, initial: Values | null | undefined, languages: Parameters<typeof contentLocales>[0]): Promise<Values> {
+  const { main, others } = contentLocales(languages);
+  const keys = fields.filter((f) => (f.type === 'i18n' || f.type === 'i18n-area') && (!f.when || f.when(values))).map((f) => f.key);
+  if (!keys.length || !others.length) return values;
+  const res = await autoTranslate(Object.fromEntries(keys.map((k) => [k, { value: (values[k] || {}) as I18nMap, initial: (initial?.[k] || {}) as I18nMap }])), main, others);
+  return { ...values, ...res };
 }
 
 export function TagsInput({ value, onChange, placeholder }: { value: string[]; onChange: (v: string[]) => void; placeholder?: string }) {

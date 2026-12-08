@@ -1,3 +1,4 @@
+import { localized } from '../../common/i18n';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { layout, fill, Brand } from '../../emails/layout';
 import { env } from '../../config/env';
@@ -76,7 +77,7 @@ export class NotifyService implements OnModuleInit {
     const template = await this.db.messageTemplate.findUnique({ where: { event } });
     if (!template) return null;
     const content = asObject(template.content);
-    const c = asObject(content[locale] ?? content.en);
+    const c = asObject(localized(content, locale));
     const brand = await this.brand();
     const all = { store: brand.name, ...vars };
     const subject = fill(String(c.subject ?? ''), all);

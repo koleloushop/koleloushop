@@ -201,6 +201,7 @@ export class ContentAdminController {
     if (dto.isDefault) await this.db.language.updateMany({ data: { isDefault: false } });
     const out = await this.db.language.upsert({ where: { code: dto.code }, create: dto, update: dto });
     this.settings.invalidate();
+    await this.settings.defaultLocale();
     return out;
   }
 
