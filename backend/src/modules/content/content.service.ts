@@ -8,7 +8,7 @@ import { SettingsService } from '../core/settings.service';
 import { PaymentsService } from '../orders/payments.service';
 import { activeWindow } from '../pricing/pricing.service';
 
-export const BLOCK_TYPES = ['hero', 'categories', 'collection', 'products', 'banner', 'text', 'promises', 'brands', 'newsletter'] as const;
+export const BLOCK_TYPES = ['hero', 'categories', 'showcase', 'lookbook', 'collection', 'products', 'banner', 'text', 'promises', 'brands', 'newsletter'] as const;
 
 /** Tout ce que la boutique affiche vient de la base : textes, menus, accueil, couleurs, langues. */
 @Injectable()

@@ -33,7 +33,19 @@ export const FAQ: { topic: string; fr: [string, string]; en: [string, string]; e
   { topic: 'payment', fr: ['Quels paiements acceptez-vous ?', 'Cartes bancaires et, selon la boutique, PayPal, Apple Pay et Google Pay.'], en: ['Which payments do you accept?', 'Cards and, when enabled, PayPal, Apple Pay and Google Pay.'], es: ['¿Qué pagos aceptan?', 'Tarjetas y, si están activados, PayPal, Apple Pay y Google Pay.'] },
 ];
 
-export const HOME_BLOCKS: { type: string; config: object; content: Record<string, object> }[] = [
+type HomeBlock = { type: string; config: object; content: Record<string, object> };
+
+/** Blocs photo de l'accueil : vitrine (beauté / cuisine / soin) et inspiration coiffures. */
+export const HOME_EXTRA_BLOCKS: HomeBlock[] = [
+  { type: 'showcase', config: {}, content: {
+    fr: { title: 'L’instant KoLelou' }, en: { title: 'The KoLelou moment' }, es: { title: 'El momento KoLelou' } } },
+  { type: 'lookbook', config: {}, content: {
+    fr: { title: 'Inspiration coiffures', text: 'Faux locs, box braids, tresses collées : trouvez votre style et les mèches qui vont avec.' },
+    en: { title: 'Hairstyle inspiration', text: 'Faux locs, box braids, cornrows: find your style and the hair to match.' },
+    es: { title: 'Inspiración de peinados', text: 'Faux locs, box braids, trenzas pegadas: encuentre su estilo y las extensiones que lo acompañan.' } } },
+];
+
+export const HOME_BLOCKS: HomeBlock[] = [
   { type: 'hero', config: { url: '/collections/new' }, content: {
     fr: { eyebrow: 'Nouvelle boutique', title: 'Beauté, cuisine et bons plans au même endroit', text: 'Préparés avec soin et expédiés depuis les États-Unis.', button: 'Découvrir' },
     en: { eyebrow: 'Now open', title: 'Beauty, kitchen and great finds in one place', text: 'Packed with care and shipped from the USA.', button: 'Shop now' },
@@ -43,6 +55,7 @@ export const HOME_BLOCKS: { type: string; config: object; content: Record<string
     en: { items: [{ icon: 'truck', title: 'Ships in 2 days' }, { icon: 'shield', title: 'Secure payment' }, { icon: 'return', title: '30-day returns' }, { icon: 'chat', title: 'We are here to help' }] },
     es: { items: [{ icon: 'truck', title: 'Envío en 2 días' }, { icon: 'shield', title: 'Pago seguro' }, { icon: 'return', title: 'Devoluciones 30 días' }, { icon: 'chat', title: 'Le ayudamos' }] } } },
   { type: 'categories', config: {}, content: { fr: { title: 'Nos rayons' }, en: { title: 'Shop by department' }, es: { title: 'Nuestras secciones' } } },
+  ...HOME_EXTRA_BLOCKS,
   { type: 'products', config: { source: 'featured', limit: 8 }, content: { fr: { title: 'À ne pas manquer' }, en: { title: "Don't miss" }, es: { title: 'No se lo pierda' } } },
   { type: 'collection', config: { collectionKey: 'new', limit: 8 }, content: { fr: { title: 'Nouveautés' }, en: { title: 'New arrivals' }, es: { title: 'Novedades' } } },
   { type: 'products', config: { source: 'best', limit: 8 }, content: { fr: { title: 'Meilleures ventes' }, en: { title: 'Best sellers' }, es: { title: 'Los más vendidos' } } },

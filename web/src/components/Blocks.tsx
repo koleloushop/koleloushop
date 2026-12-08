@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { ProductRow } from './ProductCard';
 import { Icon } from './Icon';
-import { DeptArt, ART_FOR_HERO } from './ProductArt';
 import { Newsletter } from './Newsletter';
+import { HeroSlider, type Slide } from './HeroSlider';
+import { DeptCard, Lookbook, Showcase, deptLink, hairLink } from './Visuals';
 import { fileUrl } from '@/lib/format';
 import type { Category, PageContent, ProductCard } from '@/lib/types';
 import type { TFn } from '@/lib/translate';
@@ -19,21 +20,24 @@ export function Blocks({ blocks, categories, lang, t }: { blocks: BlockData[]; c
         const c = b.content || {};
         const cfg = b.config || {};
         switch (b.type) {
-          case 'hero':
+          case 'hero': {
+            // 1re diapositive : textes et image de l'administration ; puis cheveux et cuisine en photos.
+            const custom = str(cfg.imageUrl) ? fileUrl(str(cfg.imageUrl))! : '';
+            const slides: Slide[] = [
+              { eyebrow: str(c.eyebrow), title: str(c.title), text: str(c.text), button: str(c.button, t('common.seeMore')), href: p(str(cfg.url, '/departments')), image: custom || '/img/hero/beaute.webp', mobile: custom ? undefined : '/img/hero/beaute-m.webp' },
+              { eyebrow: t('home.hero.hair.eyebrow'), title: t('home.hero.hair.title'), text: t('home.hero.hair.text'), button: t('home.hero.hair.button'), href: p(hairLink(categories, `/search?q=${encodeURIComponent(t('home.looks.q.locs'))}`)), image: '/img/hero/cheveux.webp', mobile: '/img/hero/cheveux-m.webp' },
+              { eyebrow: t('home.hero.kitchen.eyebrow'), title: t('home.hero.kitchen.title'), text: t('home.hero.kitchen.text'), button: t('home.hero.kitchen.button'), href: p(deptLink(categories, 'pot', '/departments')), image: '/img/hero/cuisine.webp', mobile: '/img/hero/cuisine-m.webp' },
+            ];
             return (
               <div className="container" key={b.id}>
-                <section className="hero rise">
-                  <span className="blob" style={{ width: 220, height: 220, right: '8%', top: '-60px' }} />
-                  <span className="blob" style={{ width: 120, height: 120, right: '40%', bottom: '-30px', animationDelay: '-3s' }} />
-                  {str(cfg.imageUrl) && /* eslint-disable-next-line @next/next/no-img-element */ <img src={fileUrl(str(cfg.imageUrl))!} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: .35 }} />}
-                  <span className="eyebrow">{str(c.eyebrow)}</span>
-                  <h1>{str(c.title)}</h1>
-                  <p>{str(c.text)}</p>
-                  <Link href={p(str(cfg.url, '/departments'))} className="btn btn-lg">{str(c.button, t('common.seeMore'))}<Icon name="chev" size={18} /></Link>
-                  <div className="art float" aria-hidden="true"><ART_FOR_HERO /></div>
-                </section>
+                <HeroSlider slides={slides} labels={{ prev: t('common.previous'), next: t('common.next'), go: t('home.hero.slide') }} />
               </div>
             );
+          }
+          case 'showcase':
+            return <Showcase key={b.id} title={str(c.title)} categories={categories} p={p} t={t} />;
+          case 'lookbook':
+            return <Lookbook key={b.id} title={str(c.title)} text={str(c.text)} categories={categories} p={p} t={t} />;
           case 'promises':
             return (
               <div className="container" key={b.id}>
@@ -50,13 +54,7 @@ export function Blocks({ blocks, categories, lang, t }: { blocks: BlockData[]; c
                 <div className="container">
                   <div className="section-head"><h2>{str(c.title, t('nav.departments'))}</h2><Link href={p('/departments')} className="link-btn small">{t('common.seeAll')}</Link></div>
                   <div className="dept-grid">
-                    {categories.map((cat, i) => (
-                      <Link key={cat.id} href={p(`/c/${cat.slug}`)} className="dept rise" style={{ ['--dept' as string]: cat.color || undefined, ['--i' as string]: i }}>
-                        <span className="ico">{cat.imageUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={fileUrl(cat.imageUrl)!} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <DeptArt icon={cat.icon} />}</span>
-                        <span className="name">{cat.name}</span>
-                        <span className="n">{t('dept.products', { count: cat.productCount })}</span>
-                      </Link>
-                    ))}
+                    {categories.map((cat, i) => <DeptCard key={cat.id} c={cat} href={p(`/c/${cat.slug}`)} t={t} i={i} />)}
                   </div>
                 </div>
               </section>

@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { apiTry, resolveLocale } from '@/lib/server';
 import { makeT } from '@/lib/translate';
 import { Listing } from '@/components/Listing';
-import { DeptArt } from '@/components/ProductArt';
+import { deptPhoto } from '@/components/Visuals';
 import { Icon } from '@/components/Icon';
 
 interface Cat { id: string; name: string; slug: string; color: string | null; icon?: string | null; imageUrl: string | null; bannerUrl: string | null; description: string; seoTitle: string; seoDescription: string; breadcrumb: { name: string; slug: string }[]; children: { id: string; name: string; slug: string }[] }
@@ -29,8 +29,9 @@ export default async function CategoryPage({ params, searchParams }: { params: P
     <div className="container">
       <Link href={parent ? `/${lang}/c/${parent.slug}` : `/${lang}/departments`} className="back-link"><Icon name="back" size={20} />{parent ? parent.name : t('nav.departments')}</Link>
       <header className="cat-head" style={{ background: cat.color || undefined }}>
-        <span className="ico">{cat.imageUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={cat.imageUrl} alt="" /> : <DeptArt icon={top?.icon} size={46} />}</span>
-        <div><h1>{cat.name}</h1>{cat.description && <p className="muted small" style={{ marginTop: 4 }}>{cat.description}</p>}</div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="cat-photo" src={deptPhoto(['cheveux', 'hair', 'cabello'].includes(cat.slug) ? 'hair' : ['visage', 'face', 'rostro'].includes(cat.slug) ? 'face' : top?.icon, cat.bannerUrl || cat.imageUrl)} alt="" />
+        <div className="cat-text"><h1>{cat.name}</h1>{cat.description && <p className="small" style={{ marginTop: 4 }}>{cat.description}</p>}</div>
       </header>
       {cat.children.length > 0 && (
         <div className="chips" style={{ marginBottom: 14 }}>

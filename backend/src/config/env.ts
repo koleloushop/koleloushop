@@ -10,7 +10,22 @@ const schema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().default(4000),
     DATABASE_URL: z.string().min(1),
-    REDIS_URL: z.string().default('redis://localhost:6379'),
+    REDIS_URL: z
+      .string()
+      .trim()
+      .default('redis://localhost:6379')
+      .refine(
+        (v) => {
+          if (!/^rediss?:\/\//.test(v) || (v.match(/rediss?:\/\//g) ?? []).length > 1) return false;
+          try {
+            new URL(v);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        'REDIS_URL invalide : une seule adresse, ex. redis://localhost:6379 (ou rediss://... chez Render/Upstash)',
+      ),
     /// URL publique de l'API et du site web
     API_URL: z.string().default('http://localhost:4000'),
     WEB_URL: z.string().default('http://localhost:3000'),

@@ -7,6 +7,8 @@ import { useSession } from '@/lib/session';
 import { Icon } from '@/components/Icon';
 import { Fiche, type FicheField } from '@/components/Fiche';
 import { PageHead } from '@/components/admin/ui';
+import { useTheme, type ThemeMode } from '@/lib/theme';
+import type { User } from '@/lib/types';
 
 type Obj = Record<string, unknown>;
 type Settings = Record<string, Obj>;
@@ -24,6 +26,31 @@ function Group({ group, title, icon, settings, fields, read, write, reload, canE
   return <Fiche title={title} icon={icon} canEdit={canEdit} fields={fields} values={read(cur)} onSave={async (flat) => { await patch(`/admin/settings/${group}`, write(flat, cur)); reload(); }} />;
 }
 
+/**
+ * Préférences d'affichage de la personne connectée (thème, langue) : accessibles à toute l'équipe.
+ * Fiche fermée par défaut, comme les autres réglages.
+ */
+function DisplayPrefs() {
+  const { t, languages, locale, switchLocale } = useI18n();
+  const { mode, setMode } = useTheme();
+  const { user, setUser } = useSession();
+  const save = async (v: Obj) => {
+    const theme = (['light', 'dark', 'system'].includes(String(v.theme)) ? v.theme : 'system') as ThemeMode;
+    const lang = String(v.locale || locale);
+    setMode(theme);
+    try { const next = await patch<User>('/me', { theme, locale: lang }); if (user) setUser({ ...user, ...next }); } catch { /* le choix reste enregistré sur cet appareil */ }
+    if (lang !== locale) switchLocale(lang);
+  };
+  return (
+    <div id="prefs" style={{ scrollMarginTop: 80 }}>
+      <Fiche title={t('adm.prefs.title')} icon="paint" canEdit values={{ theme: mode, locale }} onSave={save} fields={[
+        { key: 'theme', label: t('adm.prefs.theme'), type: 'select', hint: t('adm.prefs.themeHint'), options: (['light', 'dark', 'system'] as const).map((m) => ({ value: m, label: t(`adm.prefs.${m}`) })) },
+        { key: 'locale', label: t('adm.prefs.lang'), type: 'select', hint: t('adm.prefs.langHint'), options: languages.filter((l) => l.isActive !== false).map((l) => ({ value: l.code, label: l.name })) },
+      ]} />
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const { t, languages } = useI18n();
   const toast = useToast();
@@ -32,10 +59,12 @@ export default function SettingsPage() {
   const [s, setS] = useState<Settings | null>(null);
   const [flags, setFlags] = useState<Flag[]>([]);
   const [running, setRunning] = useState('');
-  const load = useCallback(() => { get<Settings>('/admin/settings').then(setS).catch((e) => toast.error(errorText(e))); }, [toast]);
-  useEffect(() => { load(); get<Flag[]>('/admin/features').then(setFlags).catch(() => undefined); }, [load]);
+  const load = useCallback(() => { if (!canEdit) return; get<Settings>('/admin/settings').then(setS).catch((e) => toast.error(errorText(e))); }, [toast, canEdit]);
+  useEffect(() => { load(); if (canEdit) get<Flag[]>('/admin/features').then(setFlags).catch(() => undefined); }, [load, canEdit]);
+  useEffect(() => { if (window.location.hash === '#prefs') document.getElementById('prefs')?.scrollIntoView({ behavior: 'smooth' }); }, [s]);
   const toggle = async (f: Flag) => { try { await patch(`/admin/features/${f.key}`, { enabled: !f.enabled }); setFlags((x) => x.map((y) => (y.key === f.key ? { ...y, enabled: !f.enabled } : y))); } catch (e) { toast.error(errorText(e)); } };
   const run = async (name: string) => { setRunning(name); try { await post(`/admin/jobs/${name}/run`); toast.ok(t('adm.settings.jobDone')); } catch (e) { toast.error(errorText(e)); } setRunning(''); };
+  if (!canEdit) return <div className="stack"><PageHead title={t('adm.settings.title')} sub={t('adm.prefs.sub')} /><div style={{ maxWidth: 640 }}><DisplayPrefs /></div></div>;
   if (!s) return <div className="skeleton" style={{ height: 360, borderRadius: 20 }} />;
   const codes = languages.filter((l) => l.isActive).map((l) => l.code);
   const p = { settings: s, reload: load, canEdit };
@@ -45,6 +74,7 @@ export default function SettingsPage() {
       <PageHead title={t('adm.settings.title')} sub={t('adm.settings.sub')} />
       <div className="adm-split">
         <div className="stack">
+          <DisplayPrefs />
           <Group {...p} group="store" title={t('adm.settings.store')} icon="store"
             fields={[
               { key: 'name', label: t('adm.settings.storeName'), required: true }, { key: 'legalName', label: t('adm.settings.legalName') },

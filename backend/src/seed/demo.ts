@@ -1,48 +1,89 @@
 import '../config/load-env';
-import sharp from 'sharp';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { slugify } from '../common/i18n';
+import { json } from '../common/json';
 import { ProductsService } from '../modules/catalog/products.service';
 import { InventoryService } from '../modules/inventory/inventory.service';
 import { MediaService } from '../modules/media/media.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { HOME_EXTRA_BLOCKS } from './pages';
 import { context } from './seed';
 
-type Shape = 'jar' | 'bottle' | 'tube' | 'pan' | 'blender' | 'fryer' | 'knife' | 'candle' | 'bag' | 'box';
+/**
+ * Catalogue de demonstration illustre par de vraies photos (dossier assets/demo).
+ * Les visuels « render-* » sont des mises en scene studio a la marque KoLelouShop.
+ *
+ *   npm run db:demo              ajoute les produits (si absents) et habille l'accueil
+ *   npm run db:demo -- --fresh   remplace les anciens produits de demonstration par ceux-ci
+ *   npm run db:demo -- --reset   retire les produits de demonstration
+ */
+const PHOTOS = join(process.cwd(), 'assets', 'demo');
 
-/** Illustrations simples pour les produits de demonstration (aucune photo empruntee). */
-const SHAPES: Record<Shape, (c: string) => string> = {
-  jar: (c) => `<rect x="300" y="430" width="400" height="330" rx="70" fill="${c}"/><rect x="330" y="340" width="340" height="110" rx="26" fill="#C9A45C"/><rect x="370" y="530" width="260" height="130" rx="18" fill="#fff" opacity=".9"/>`,
-  bottle: (c) => `<rect x="455" y="170" width="90" height="120" rx="18" fill="#C9A45C"/><path d="M440 280h120v60c0 30 80 60 80 150v270a40 40 0 0 1-40 40H400a40 40 0 0 1-40-40V490c0-90 80-120 80-150Z" fill="${c}"/><rect x="395" y="540" width="210" height="160" rx="14" fill="#fff" opacity=".9"/>`,
-  tube: (c) => `<path d="M370 200h260l-30 520H400Z" fill="${c}"/><rect x="410" y="720" width="180" height="90" rx="20" fill="#C9A45C"/><rect x="420" y="360" width="160" height="180" rx="14" fill="#fff" opacity=".9"/>`,
-  pan: (c) => `<ellipse cx="420" cy="560" rx="290" ry="170" fill="${c}"/><ellipse cx="420" cy="530" rx="250" ry="135" fill="#2c2f36"/><rect x="660" y="505" width="270" height="52" rx="26" fill="#C9A45C"/>`,
-  blender: (c) => `<path d="M370 220h260l-40 360H410Z" fill="#dfe7ee" opacity=".95"/><rect x="390" y="180" width="220" height="50" rx="20" fill="#2c2f36"/><rect x="360" y="580" width="280" height="230" rx="46" fill="${c}"/><circle cx="500" cy="700" r="44" fill="#C9A45C"/>`,
-  fryer: (c) => `<rect x="280" y="250" width="440" height="560" rx="150" fill="${c}"/><rect x="340" y="560" width="320" height="190" rx="40" fill="#2c2f36"/><rect x="430" y="620" width="140" height="46" rx="23" fill="#C9A45C"/><circle cx="500" cy="390" r="66" fill="#fff" opacity=".9"/>`,
-  knife: (c) => `<path d="M180 620 640 250c60-30 100 30 60 110L560 600Z" fill="#cfd5dc"/><rect x="520" y="560" width="300" height="100" rx="40" transform="rotate(38 560 600)" fill="${c}"/>`,
-  candle: (c) => `<rect x="320" y="430" width="360" height="350" rx="46" fill="${c}"/><ellipse cx="500" cy="440" rx="180" ry="34" fill="#f4e7cf"/><path d="M500 250c60 70 40 150 0 150s-60-80 0-150Z" fill="#e7a93f"/><rect x="492" y="390" width="16" height="50" fill="#5a4630"/>`,
-  bag: (c) => `<path d="M390 380c0-190 220-190 220 0" fill="none" stroke="#C9A45C" stroke-width="34"/><path d="M290 370h420l50 420a30 30 0 0 1-30 34H270a30 30 0 0 1-30-34Z" fill="${c}"/>`,
-  box: (c) => `<rect x="260" y="420" width="480" height="370" rx="30" fill="${c}"/><rect x="235" y="350" width="530" height="110" rx="26" fill="${c}"/><rect x="468" y="350" width="64" height="440" fill="#C9A45C"/><path d="M500 350c-170-20-150-170 0-30 150-140 170 10 0 30Z" fill="#C9A45C"/>`,
-};
-
-const image = (shape: Shape, color: string, tint: string) =>
-  sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1400" viewBox="0 0 1000 1000"><defs><radialGradient id="b" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${tint}"/></radialGradient></defs><rect width="1000" height="1000" fill="url(#b)"/><ellipse cx="500" cy="830" rx="300" ry="34" fill="#000" opacity=".12"/>${SHAPES[shape](color)}</svg>`)).jpeg({ quality: 90 }).toBuffer();
-
+type Tr = [string, string, string];
 interface Demo {
-  names: [string, string, string]; short: [string, string, string]; dept: string; shape: Shape; color: string; tint: string;
+  names: Tr; short: Tr; long?: Tr; dept: string[]; photos: string[]; brand?: string;
   price: number; compare?: number; stock: number; set?: string; attributes?: Record<string, unknown>; collections?: string[]; featured?: boolean; options?: string[]; flags?: { flammable?: boolean; fragile?: boolean };
 }
 
 const DEMO: Demo[] = [
-  { names: ['Beurre de karité pur', 'Pure Shea Butter', 'Manteca de karité pura'], short: ['Nourrit peau et cheveux', 'Nourishes skin and hair', 'Nutre piel y cabello'], dept: 'body', shape: 'jar', color: '#7A4A12', tint: '#F6EBD9', price: 1299, compare: 1599, stock: 40, set: 'cosmetic', collections: ['african-corner'], featured: true, options: ['8 oz', '16 oz'] },
-  { names: ['Savon noir africain', 'African Black Soap', 'Jabón negro africano'], short: ['Nettoie en douceur', 'Gentle cleansing', 'Limpieza suave'], dept: 'face', shape: 'box', color: '#3b2a1e', tint: '#EFE6DC', price: 749, stock: 60, set: 'cosmetic', collections: ['african-corner'] },
-  { names: ['Huile capillaire au romarin', 'Rosemary Hair Oil', 'Aceite capilar de romero'], short: ['Soin du cuir chevelu', 'Scalp care', 'Cuidado del cuero cabelludo'], dept: 'hair', shape: 'bottle', color: '#2F5D43', tint: '#E6F0E8', price: 999, stock: 35, set: 'cosmetic', featured: true },
-  { names: ['Eau de parfum Ambre', 'Amber Eau de Parfum', 'Eau de parfum Ámbar'], short: ['Notes chaudes', 'Warm notes', 'Notas cálidas'], dept: 'fragrances', shape: 'bottle', color: '#8E3141', tint: '#F8ECEE', price: 3499, stock: 18, set: 'cosmetic', flags: { flammable: true, fragile: true }, featured: true },
-  { names: ['Poêle antiadhésive 28 cm', 'Nonstick Skillet 11 in', 'Sartén antiadherente 28 cm'], short: ['Compatible induction', 'Induction ready', 'Apta para inducción'], dept: 'pots-pans', shape: 'pan', color: '#531B24', tint: '#F4EDE8', price: 2999, compare: 3999, stock: 22, set: 'kitchen', attributes: { material: 'aluminum', induction: true }, featured: true },
-  { names: ['Couteau de chef 8"', '8" Chef Knife', 'Cuchillo de chef 8"'], short: ['Lame en acier inoxydable', 'Stainless steel blade', 'Hoja de acero inoxidable'], dept: 'knives', shape: 'knife', color: '#3E2723', tint: '#EAEEF2', price: 1899, stock: 25, set: 'kitchen', attributes: { material: 'stainless' } },
-  { names: ['Presse à tortillas en fonte', 'Cast Iron Tortilla Press', 'Prensa para tortillas de hierro'], short: ['Tortillas maison', 'Homemade tortillas', 'Tortillas caseras'], dept: 'baking', shape: 'pan', color: '#33373f', tint: '#EAF3F3', price: 2499, stock: 12, set: 'kitchen', attributes: { material: 'cast-iron' }, collections: ['latino-corner'] },
-  { names: ['Blender puissant 1000 W', '1000 W Power Blender', 'Licuadora potente 1000 W'], short: ['Smoothies et sauces', 'Smoothies and sauces', 'Batidos y salsas'], dept: 'blenders', shape: 'blender', color: '#531B24', tint: '#EAF1F6', price: 4999, compare: 6499, stock: 14, set: 'appliance', attributes: { power: 1000, voltage: '110-120 V', certification: 'ETL' }, featured: true },
-  { names: ['Friteuse à air 5 L', '5.3 qt Air Fryer', 'Freidora de aire 5 L'], short: ['Croustillant sans excès d\'huile', 'Crispy with less oil', 'Crujiente con menos aceite'], dept: 'air-fryers', shape: 'fryer', color: '#22252B', tint: '#EEF0F4', price: 7999, stock: 9, set: 'appliance', attributes: { power: 1500, voltage: '110-120 V', certification: 'UL' }, featured: true },
-  { names: ['Bougie parfumée vanille', 'Vanilla Scented Candle', 'Vela aromática de vainilla'], short: ['Ambiance cosy', 'Cozy mood', 'Ambiente acogedor'], dept: 'decor', shape: 'candle', color: '#B9834F', tint: '#FBF1E4', price: 899, stock: 50 },
-  { names: ['Cabas en tissu wax', 'Wax Print Tote Bag', 'Bolso de tela wax'], short: ['Coloré et solide', 'Colorful and sturdy', 'Colorido y resistente'], dept: 'bags', shape: 'bag', color: '#C2561E', tint: '#FDF0E4', price: 2199, stock: 16, collections: ['african-corner'] },
-  { names: ['Coffret cadeau douceur', 'Self-Care Gift Set', 'Estuche de cuidado personal'], short: ['Prêt à offrir', 'Ready to give', 'Listo para regalar'], dept: 'gift-sets', shape: 'box', color: '#6B1F30', tint: '#FDEEF0', price: 3999, stock: 3 },
+  // ───── Beauté : visage ─────
+  { names: ['Crème hydratante visage', 'Moisturizing Face Cream', 'Crema hidratante facial'], short: ['Peau douce, éclatante et hydratée 24 h', 'Soft, glowing skin, hydrated for 24 h', 'Piel suave, luminosa e hidratada 24 h'],
+    long: ['Une texture fondante qui pénètre en quelques secondes. Idéale matin et soir, sous le maquillage comme en soin de nuit.', 'A melting texture that absorbs in seconds. Perfect morning and night, under makeup or as a night cream.', 'Una textura fundente que se absorbe en segundos. Ideal mañana y noche, bajo el maquillaje o como crema de noche.'],
+    dept: ['face'], photos: ['beauty-grey', 'beauty-pink'], price: 2490, compare: 2990, stock: 30, set: 'cosmetic', featured: true, attributes: { skinType: 'all' } },
+  { names: ['Masque visage à l’argile', 'Clay Face Mask', 'Mascarilla facial de arcilla'], short: ['Purifie et affine le grain de peau', 'Purifies and refines skin texture', 'Purifica y afina la textura de la piel'],
+    long: ['Le rituel « institut » à la maison : appliquez au pinceau, laissez poser 10 minutes, rincez. Peau nette et lumineuse.', 'The spa ritual at home: brush it on, leave for 10 minutes, rinse. Clear, radiant skin.', 'El ritual de spa en casa: aplíquela con pincel, deje actuar 10 minutos y enjuague. Piel limpia y luminosa.'],
+    dept: ['face'], photos: ['soin-visage-pinceau', 'soin-visage-masque'], price: 1890, stock: 26, set: 'cosmetic', featured: true, attributes: { skinType: 'oily' } },
+  { names: ['Coffret hydratation en profondeur', 'Deep Hydration Gift Set', 'Estuche de hidratación profunda'], short: ['3 soins pour peaux sèches, prêt à offrir', '3 treatments for dry skin, ready to give', '3 cuidados para piel seca, listo para regalar'],
+    dept: ['gift-sets', 'face'], brand: 'Maison Velicia', photos: ['coffret-velicia'], price: 5900, compare: 6900, stock: 12, set: 'cosmetic', featured: true, attributes: { skinType: 'dry' } },
+
+  // ───── Beauté : corps et parfums ─────
+  { names: ['Beurre de karité pur', 'Pure Shea Butter', 'Manteca de karité pura'], short: ['Nourrit peau et cheveux', 'Nourishes skin and hair', 'Nutre piel y cabello'],
+    dept: ['body'], photos: ['render-karite'], price: 1299, compare: 1599, stock: 40, set: 'cosmetic', collections: ['african-corner'], featured: true, options: ['8 oz', '16 oz'] },
+  { names: ['Eau de parfum Ambre', 'Amber Eau de Parfum', 'Eau de parfum Ámbar'], short: ['Notes chaudes et enveloppantes', 'Warm, enveloping notes', 'Notas cálidas y envolventes'],
+    dept: ['fragrances'], photos: ['render-parfum'], price: 3499, stock: 18, set: 'cosmetic', flags: { flammable: true, fragile: true } },
+
+  // ───── Beauté : cheveux ─────
+  { names: ['Huile capillaire au romarin', 'Rosemary Hair Oil', 'Aceite capilar de romero'], short: ['Fortifie et stimule le cuir chevelu', 'Strengthens and stimulates the scalp', 'Fortalece y estimula el cuero cabelludo'],
+    dept: ['hair'], photos: ['render-huile'], price: 999, stock: 35, set: 'cosmetic', featured: true },
+  { names: ['Leave-in démêlant & douceur', 'Detangling Leave-In Conditioner', 'Leave-in desenredante y suavidad'], short: ['Hydrate et facilite le coiffage', 'Hydrates and makes styling easy', 'Hidrata y facilita el peinado'],
+    dept: ['hair'], brand: 'Les Soins Dasma', photos: ['dasma-leave-in'], price: 1690, stock: 28, set: 'cosmetic', featured: true },
+  { names: ['Masque nourrissant & réparateur', 'Nourishing Repair Hair Mask', 'Mascarilla nutritiva y reparadora'], short: ['Nourrit, répare et fortifie', 'Nourishes, repairs and strengthens', 'Nutre, repara y fortalece'],
+    dept: ['hair'], brand: 'Les Soins Dasma', photos: ['dasma-masque'], price: 2290, stock: 22, set: 'cosmetic', featured: true },
+  { names: ['Baume réparateur à l’hibiscus', 'Hibiscus Repair Balm', 'Bálsamo reparador de hibisco'], short: ['Répare, fortifie et sublime', 'Repairs, strengthens and adds shine', 'Repara, fortalece y da brillo'],
+    dept: ['hair'], brand: 'Les Soins Dasma', photos: ['dasma-baume'], price: 1990, stock: 24, set: 'cosmetic' },
+  { names: ['Mèches faux locs 18"', 'Faux Locs Crochet Hair 18"', 'Extensiones faux locs 18"'], short: ['Pose crochet, rendu naturel et léger', 'Crochet install, natural and lightweight', 'Instalación crochet, natural y ligera'],
+    dept: ['hair'], photos: ['locs-tropical', 'locs-chignon', 'locs-sourire'], price: 1599, compare: 1899, stock: 45, collections: ['african-corner'], featured: true, options: ['18"', '24"'] },
+  { names: ['Mèches box braids pré-étirées', 'Pre-Stretched Box Braids Hair', 'Extensiones box braids pre-estiradas'], short: ['Prêtes à tresser, sans démangeaisons', 'Ready to braid, itch-free', 'Listas para trenzar, sin picor'],
+    dept: ['hair', 'low-prices'], photos: ['box-braids', 'tresses-feed-in'], price: 899, stock: 60, collections: ['african-corner'] },
+  { names: ['Mèches à tresses châtain naturel', 'Natural Chestnut Braiding Hair', 'Extensiones para trenzas castaño natural'], short: ['Pour tresses collées et nattes', 'For cornrows and Dutch braids', 'Para trenzas pegadas y holandesas'],
+    dept: ['hair', 'low-prices'], photos: ['tresses-collees'], price: 799, stock: 40 },
+
+  // ───── Cuisine ─────
+  { names: ['Set de 9 ustensiles en inox', 'Stainless Steel Utensil Set (9 pcs)', 'Juego de 9 utensilios de acero inoxidable'], short: ['Robustes, élégants, passent au lave-vaisselle', 'Sturdy, elegant, dishwasher safe', 'Resistentes, elegantes, aptos para lavavajillas'],
+    dept: ['tableware'], photos: ['ustensiles-inox'], price: 3990, compare: 4990, stock: 20, set: 'kitchen', attributes: { material: 'stainless' }, featured: true },
+  { names: ['Set cuisine 19 pièces avec couteaux', '19-Piece Kitchen Set with Knives', 'Set de cocina de 19 piezas con cuchillos'], short: ['Ustensiles, couteaux, ciseaux et support', 'Utensils, knives, scissors and holder', 'Utensilios, cuchillos, tijeras y soporte'],
+    dept: ['knives', 'bundles'], photos: ['set-cuisine-couteaux'], price: 6490, compare: 7990, stock: 14, set: 'kitchen', attributes: { material: 'stainless' }, featured: true },
+  { names: ['Ustensiles silicone rose & bois (12 pièces)', 'Pink Silicone & Wood Utensils (12 pcs)', 'Utensilios de silicona rosa y madera (12 piezas)'], short: ['Ne raye pas vos poêles', 'Won’t scratch your pans', 'No raya sus sartenes'],
+    dept: ['baking', 'bundles'], photos: ['ustensiles-roses'], price: 2490, compare: 2990, stock: 25, set: 'kitchen', attributes: { material: 'silicone' } },
+  { names: ['Poêle antiadhésive 28 cm', 'Nonstick Skillet 11 in', 'Sartén antiadherente 28 cm'], short: ['Compatible induction', 'Induction ready', 'Apta para inducción'],
+    dept: ['pots-and-pans', 'pots-pans'], photos: ['render-poele'], price: 2999, compare: 3999, stock: 22, set: 'kitchen', attributes: { material: 'aluminum', induction: true } },
+  { names: ['Bouteille isotherme 1 L', 'Insulated Bottle 1 L', 'Termo 1 L'], short: ['Chaud 24 h, froid 30 h — maté, thé, café', 'Hot 24 h, cold 30 h — mate, tea, coffee', 'Caliente 24 h, frío 30 h — mate, té, café'],
+    dept: ['kitchen-storage'], brand: 'Tempera', photos: ['thermos'], price: 3290, stock: 18, collections: ['latino-corner'], featured: true },
+
+  // ───── Électroménager ─────
+  { names: ['Micro-ondes 20 L', 'Microwave Oven 0.7 cu ft', 'Microondas 20 L'], short: ['Simple, compact, 5 niveaux de puissance', 'Simple, compact, 5 power levels', 'Simple, compacto, 5 niveles de potencia'],
+    dept: ['appliances'], brand: 'Kenwood', photos: ['micro-ondes'], price: 8990, compare: 9990, stock: 8, flags: { fragile: true }, featured: true },
+
+  // ───── Maison, mode, bébé, cadeaux ─────
+  { names: ['Bougie parfumée vanille', 'Vanilla Scented Candle', 'Vela aromática de vainilla'], short: ['Ambiance cosy, 40 h de combustion', 'Cozy mood, 40 h burn time', 'Ambiente acogedor, 40 h de duración'],
+    dept: ['decor', 'low-prices'], photos: ['render-bougie'], price: 899, stock: 50 },
+  { names: ['Cabas en tissu wax', 'Wax Print Tote Bag', 'Bolso de tela wax'], short: ['Coloré et solide', 'Colorful and sturdy', 'Colorido y resistente'],
+    dept: ['bags'], photos: ['render-cabas'], price: 2199, stock: 16, collections: ['african-corner'] },
+  { names: ['Lait doux bébé', 'Gentle Baby Lotion', 'Leche suave para bebé'], short: ['Peaux sensibles, sans parfum', 'Sensitive skin, fragrance free', 'Piel sensible, sin perfume'],
+    dept: ['baby-care'], photos: ['render-bebe'], price: 1290, stock: 30, set: 'cosmetic', attributes: { skinType: 'sensitive' } },
+  { names: ['Coffret cadeau douceur', 'Self-Care Gift Set', 'Estuche de cuidado personal'], short: ['Prêt à offrir', 'Ready to give', 'Listo para regalar'],
+    dept: ['gift-sets'], photos: ['render-coffret'], price: 3999, stock: 3 },
 ];
 
 export async function resetDemo(db: PrismaService) {
@@ -57,27 +98,64 @@ export async function resetDemo(db: PrismaService) {
   return rows.length;
 }
 
+/** Ajoute à l'accueil les blocs « vitrine » et « inspiration coiffures » s'ils manquent (juste après les rayons). */
+export async function dressHome(db: PrismaService) {
+  const page = await db.page.findUnique({ where: { key: 'home' }, include: { blocks: { orderBy: { position: 'asc' } } } });
+  if (!page) return 0;
+  const missing = HOME_EXTRA_BLOCKS.filter((b) => !page.blocks.some((x) => x.type === b.type));
+  if (!missing.length) return 0;
+  const anchor = page.blocks.find((b) => b.type === 'categories') ?? page.blocks[0];
+  const at = anchor ? anchor.position + 1 : 0;
+  await db.$transaction([
+    ...page.blocks.filter((b) => b.position >= at).map((b) => db.block.update({ where: { id: b.id }, data: { position: b.position + missing.length } })),
+    ...missing.map((b, i) => db.block.create({ data: { pageId: page.id, type: b.type, position: at + i, config: json(b.config), content: json(b.content) } })),
+  ]);
+  return missing.length;
+}
+
+/** Rayons du produit (slugs anglais) : tous ceux qui existent dans la boutique. */
+async function categoryIds(db: PrismaService, slugs: string[]) {
+  const rows = await db.categoryTranslation.findMany({ where: { locale: 'en', slug: { in: slugs } } });
+  return [...new Set(rows.map((r) => r.categoryId))];
+}
+
 async function main() {
   const app = await context();
   try {
     const db = app.get(PrismaService);
     if (process.argv.includes('--reset')) return console.log(`${await resetDemo(db)} produit(s) de demonstration retire(s).`);
-    if (await db.product.count({ where: { isDemo: true } })) return console.log('Les produits de demonstration sont deja la (npm run db:demo -- --reset pour les retirer).');
+    if (process.argv.includes('--fresh')) console.log(`${await resetDemo(db)} ancien(s) produit(s) de demonstration retire(s).`);
+    const added = await dressHome(db);
+    if (added) console.log(`${added} bloc(s) ajoute(s) a l'accueil (vitrine, inspiration coiffures).`);
+    if (await db.product.count({ where: { isDemo: true } })) return console.log('Les produits de demonstration sont deja la (npm run db:demo -- --fresh pour les remplacer par la version avec photos).');
     const admin = await db.user.findFirst({ where: { isStaff: true } });
     if (!admin) throw new Error('Lancez d\'abord : npm run db:seed');
     const products = app.get(ProductsService);
     const media = app.get(MediaService);
     const inventory = app.get(InventoryService);
+    const uploaded = new Map<string, string>();
+
+    const photo = async (name: string) => {
+      if (uploaded.has(name)) return uploaded.get(name)!;
+      const file = join(PHOTOS, `${name}.jpg`);
+      if (!existsSync(file)) throw new Error(`Photo manquante : assets/demo/${name}.jpg`);
+      const buffer = readFileSync(file);
+      const m = await media.upload({ buffer, size: buffer.length, originalname: `${name}.jpg`, mimetype: 'image/jpeg' } as Express.Multer.File, admin.id);
+      uploaded.set(name, m.id);
+      return m.id;
+    };
 
     for (const [i, d] of DEMO.entries()) {
-      const category = await db.categoryTranslation.findFirst({ where: { locale: 'en', slug: d.dept } });
+      const categories = await categoryIds(db, d.dept);
       const set = d.set ? await db.attributeSet.findUnique({ where: { key: d.set } }) : null;
-      const buffer = await image(d.shape, d.color, d.tint);
-      const m = await media.upload({ buffer, size: buffer.length, originalname: 'demo.jpg', mimetype: 'image/jpeg' } as Express.Multer.File, admin.id);
+      const brand = d.brand ? await db.brand.upsert({ where: { name: d.brand }, create: { name: d.brand, slug: slugify(d.brand) }, update: {} }) : null;
+      const mediaIds: string[] = [];
+      for (const ph of d.photos) mediaIds.push(await photo(ph));
+      const long = d.long ?? d.short;
       const p = await products.create({
-        translations: (['fr', 'en', 'es'] as const).map((locale, k) => ({ locale, name: d.names[k], shortDescription: d.short[k], description: `<p>${d.short[k]}.</p>` })),
+        translations: (['fr', 'en', 'es'] as const).map((locale, k) => ({ locale, name: d.names[k], shortDescription: d.short[k], description: `<p>${long[k]}</p>` })),
         variants: (d.options ?? ['']).map((o, k) => ({ sku: `DEMO-${String(i + 1).padStart(3, '0')}${o ? `-${k + 1}` : ''}`, priceCents: d.price + k * 700, compareAtCents: d.compare ? d.compare + k * 700 : undefined, costCents: Math.round(d.price * 0.45), stock: d.stock, weightGrams: 350, options: (o ? { size: o } : {}) as Record<string, string> })),
-        categoryIds: category ? [category.categoryId] : [], mediaIds: [m.id], attributeSetId: set?.id, attributes: d.attributes, isFeatured: d.featured, ...d.flags,
+        categoryIds: categories, mediaIds, brandId: brand?.id, attributeSetId: set?.id, attributes: d.attributes, isFeatured: d.featured, ...d.flags,
       });
       await db.product.update({ where: { id: p.id }, data: { isDemo: true } });
       await products.setStatus(p.id, { status: 'PUBLISHED' });
@@ -85,9 +163,11 @@ async function main() {
         const c = await db.collection.findUnique({ where: { key } });
         if (c) await db.collectionProduct.create({ data: { collectionId: c.id, productId: p.id } });
       }
-      if (d.set === 'cosmetic' && i === 1) await inventory.receive({ variantId: p.variants[0].id, code: 'LOT-DEMO', quantity: 6, expiresAt: new Date(Date.now() + 60 * 86_400_000).toISOString() }, admin.id);
+      // Un lot qui se périme bientôt : montre le déstockage automatique sur un seul produit.
+      if (d.photos[0] === 'dasma-baume') await inventory.receive({ variantId: p.variants[0].id, code: 'LOT-DEMO', quantity: 6, expiresAt: new Date(Date.now() + 60 * 86_400_000).toISOString() }, admin.id);
+      console.log(`  ✓ ${d.names[0]}`);
     }
-    console.log(`${DEMO.length} produits de demonstration publies.`);
+    console.log(`${DEMO.length} produits de demonstration publies, avec photos.`);
   } finally {
     await app.close();
   }

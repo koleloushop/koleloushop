@@ -109,6 +109,8 @@ function PageForm({ page, codes, onClose, onDone }: { page: PageRow | null; code
 const BLOCKS: Record<string, { icon: string; content: string[]; area?: string[] }> = {
   hero: { icon: 'image', content: ['eyebrow', 'title', 'text', 'button'], area: ['text'] },
   categories: { icon: 'grid', content: ['title'] },
+  showcase: { icon: 'image', content: ['title'] },
+  lookbook: { icon: 'sparkles', content: ['title', 'text'], area: ['text'] },
   collection: { icon: 'layers', content: ['title'] },
   products: { icon: 'bag', content: ['title'] },
   banner: { icon: 'tag', content: ['title'] },

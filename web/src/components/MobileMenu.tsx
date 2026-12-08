@@ -6,7 +6,7 @@ import { useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
-import { DeptArt } from './ProductArt';
+import { deptPhoto } from './Visuals';
 import type { Bootstrap, Category } from '@/lib/types';
 
 export function MobileMenu({ boot, onClose }: { boot: Bootstrap; onClose: () => void }) {
@@ -44,7 +44,7 @@ export function MobileMenu({ boot, onClose }: { boot: Bootstrap; onClose: () => 
             <div key={c.id}>
               <div className="row" style={{ borderRadius: 14, padding: '6px 8px' }}>
                 <Link href={href(`/c/${c.slug}`)} onClick={onClose} className="row grow" style={{ color: 'var(--text)', fontWeight: 700, textDecoration: 'none' }}>
-                  <span style={{ width: 40, height: 40, borderRadius: 14, background: c.color || 'var(--tint)', display: 'grid', placeItems: 'center' }}><DeptArt icon={c.icon} size={30} /></span>{c.name}
+                  <span className="mm-thumb" style={{ background: c.color || 'var(--tint)' }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={deptPhoto(c.icon, c.imageUrl)} alt="" loading="lazy" /></span>{c.name}
                 </Link>
                 {c.children.length > 0 && <button className="btn btn-ghost btn-icon btn-sm" aria-label={c.name} aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}><Icon name={open === c.id ? 'up' : 'down'} size={18} /></button>}
               </div>

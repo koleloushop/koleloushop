@@ -1,14 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useBootstrapClient } from '@/components/BootstrapContext';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
-import { LangMenu } from '@/components/LangMenu';
-import { ThemeToggle } from '@/components/ThemeToggle';
 import { AdminSearch } from '@/components/admin/AdminSearch';
 
 interface Item { to: string; icon: string; label: string; perm: string }
@@ -72,15 +70,17 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     ] },
     { title: t('adm.g.settings'), items: [
       { to: '/admin/shipping', icon: 'truck', label: t('adm.n.shipping'), perm: 'shipping.manage' },
-      { to: '/admin/settings', icon: 'gear', label: t('adm.n.settings'), perm: 'settings.manage' },
+      { to: '/admin/settings', icon: 'gear', label: t('adm.n.settings'), perm: '' },
       { to: '/admin/team', icon: 'shield', label: t('adm.n.team'), perm: 'team.manage' },
       { to: '/admin/audit', icon: 'list', label: t('adm.n.audit'), perm: 'audit.read' },
     ] },
-  ].map((g) => ({ ...g, items: g.items.filter((i) => can(i.perm)) })).filter((g) => g.items.length), [t, can]);
+  ].map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)) })).filter((g) => g.items.length), [t, can]);
 
   if (bare) return <>{children}</>;
   if (!ready || !user || !user.isStaff) return <div className="screen-center"><span className="spinner" style={{ width: 40, height: 40 }} /></div>;
   const active = (to: string) => { const h = href(to); return to === '/admin' ? path === h : path === h || path.startsWith(`${h}/`); };
+  const initials = `${user.firstName?.[0] || ''}${user.lastName?.[0] || ''}`.toUpperCase() || user.email[0].toUpperCase();
+  const signOut = async () => { await logout(); router.replace(href('/login')); };
 
   const nav = (
     <nav className="adm-nav" aria-label="Administration">
@@ -93,22 +93,59 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     </nav>
   );
 
+  /** Carte de la personne connectée, en bas du menu : compte, préférences d'affichage et déconnexion. */
+  const me = (
+    <div className="adm-me">
+      <Link href={href('/account')} className="adm-me-id" title={t('bar.myAccount')}>
+        <span className="adm-avatar">{initials}</span>
+        <span className="adm-me-txt"><b className="truncate">{[user.firstName, user.lastName].filter(Boolean).join(' ') || user.email}</b><span className="muted xs truncate">{user.email}</span></span>
+      </Link>
+      <div className="adm-me-actions">
+        <Link href={`${href('/admin/settings')}#prefs`} className="adm-me-btn" title={t('adm.prefs.title')} aria-label={t('adm.prefs.title')}><Icon name="paint" size={18} /></Link>
+        <button className="adm-me-btn danger" onClick={() => void signOut()} title={t('auth.signOut')} aria-label={t('auth.signOut')}><Icon name="logout" size={18} /></button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="adm">
       <header className="adm-top">
         <button className="hbtn adm-burger" onClick={() => setOpen(true)} aria-label={t('nav.menu')}><Icon name="menu" size={22} /></button>
         <Link href={href('/admin')} className="adm-logo"><Logo light={boot.settings.store.logoUrl} dark={boot.settings.store.logoDarkUrl} name={boot.settings.store.name} height={30} /><span className="badge badge-primary hide-mobile">Admin</span></Link>
-        <AdminSearch />
-        <div className="row" style={{ gap: 2 }}>
-          <LangMenu /><ThemeToggle />
-          <Link href={href('/')} className="hbtn adm-desk-only" aria-label={t('adm.viewShop')} target="_blank"><Icon name="store" size={21} /></Link>
-          <Link href={href('/account')} className="hbtn adm-desk-only" aria-label={t('bar.myAccount')} title={t('bar.myAccount')}><Icon name="user" size={21} /></Link>
-          <button className="hbtn" onClick={async () => { await logout(); router.replace(href('/login')); }} aria-label={t('auth.signOut')}><Icon name="logout" size={21} /></button>
+        <div className="adm-top-end">
+          <Link href={href('/')} className="adm-shop-btn" target="_blank" aria-label={t('adm.viewShop')}><Icon name="store" size={18} /><span>{t('adm.viewShop')}</span></Link>
+          <Link href={href('/account')} className="adm-avatar adm-avatar-top" aria-label={t('bar.myAccount')} title={t('bar.myAccount')}>{initials}</Link>
         </div>
       </header>
-      <aside className="adm-side">{nav}</aside>
-      {open && <><div className="scrim" onClick={() => setOpen(false)} /><div className="drawer left"><div className="drawer-head"><b>{boot.settings.store.name}</b><button className="btn btn-icon btn-sm btn-ghost" onClick={() => setOpen(false)} aria-label={t('common.close')}><Icon name="x" size={18} /></button></div><div className="drawer-body">{nav}<Link href={href('/')} className="adm-link" style={{ marginTop: 12 }}><Icon name="store" size={18} /><span>{t('adm.viewShop')}</span></Link><Link href={href('/account')} className="adm-link"><Icon name="user" size={18} /><span>{t('bar.myAccount')}</span></Link></div></div></>}
-      <main className="adm-main">{children}</main>
+      <aside className="adm-side"><div className="adm-side-scroll">{nav}</div>{me}</aside>
+      {open && <><div className="scrim" onClick={() => setOpen(false)} /><div className="drawer left adm-drawer"><div className="drawer-head"><b>{boot.settings.store.name}</b><button className="btn btn-icon btn-sm btn-ghost" onClick={() => setOpen(false)} aria-label={t('common.close')}><Icon name="x" size={18} /></button></div><div className="drawer-body">{nav}<Link href={href('/')} className="adm-link" style={{ marginTop: 12 }}><Icon name="store" size={18} /><span>{t('adm.viewShop')}</span></Link></div>{me}</div></>}
+      <main className="adm-main">
+        <SearchBar />
+        {children}
+      </main>
+    </div>
+  );
+}
+
+/** Recherche globale, juste au-dessus du contenu. Raccourci : « / » ou Ctrl+K. */
+function SearchBar() {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+      if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) {
+        e.preventDefault();
+        box.current?.querySelector('input')?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  return (
+    <div className="adm-searchbar" ref={box}>
+      <AdminSearch />
+      <kbd className="adm-kbd hide-mobile" aria-hidden="true">/</kbd>
     </div>
   );
 }
