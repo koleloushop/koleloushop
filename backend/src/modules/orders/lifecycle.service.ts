@@ -182,7 +182,7 @@ export class LifecycleService {
       if (toProvider > 0) {
         const payment = order.payments.find((p) => p.status === 'SUCCEEDED' || p.status === 'DISPUTED');
         if (!payment) throw new BadRequestException('Aucun paiement a rembourser');
-        const ref = await this.payments.refund(payment.provider, payment.providerRef, toProvider, `refund_${orderId}_${order.refundedCents}`);
+        const ref = await this.payments.refund(payment.provider, payment.providerRef, toProvider, `refund_${orderId}_${order.refundedCents}`, orderId);
         await this.db.refund.create({ data: { orderId, amountCents: toProvider, reason, providerRef: ref, userId } });
       }
     } catch (e) {

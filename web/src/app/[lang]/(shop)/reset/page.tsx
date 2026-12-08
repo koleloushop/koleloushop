@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { post, errorText } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useToast } from '@/lib/toast';
-import { AuthCard, CodeInput } from '@/components/AuthCard';
+import { AuthCard, AuthInput, CodeInput } from '@/components/AuthCard';
 import { Icon } from '@/components/Icon';
 
 function Reset() {
@@ -23,13 +23,13 @@ function Reset() {
     try { await post('/auth/reset-password', { email: email.trim(), code, password }, { auth: false }); toast.ok(t('auth.passwordChanged')); router.replace(href('/login')); } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
   };
   return (
-    <AuthCard title={t('auth.resetTitle')} subtitle={t('auth.resetSub')}>
-      <form className="col" onSubmit={submit}>
-        <div className="field"><label>{t('auth.email')}</label><input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+    <AuthCard title={t('auth.resetTitle')} subtitle={t('auth.resetSub')} icon="lock">
+      <form className="auth-form" onSubmit={submit}>
+        <AuthInput icon="mail" label={t('auth.email')} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" />
         <CodeInput value={code} onChange={setCode} />
-        <div className="field"><label>{t('auth.newPassword')}</label><input className="input" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></div>
+        <AuthInput icon="lock" label={t('auth.newPassword')} type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
         {error && <div className="alert alert-danger"><Icon name="alert" size={18} />{error}</div>}
-        <button className="btn btn-lg btn-block" disabled={busy || code.length < 6}>{busy ? <span className="spinner" /> : t('common.save')}</button>
+        <button className="btn btn-lg btn-block auth-submit" disabled={busy || code.length < 6}>{busy ? <span className="spinner" /> : t('common.save')}</button>
       </form>
     </AuthCard>
   );

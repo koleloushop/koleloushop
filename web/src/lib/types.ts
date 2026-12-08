@@ -37,6 +37,8 @@ export interface Bootstrap {
   categories: Category[];
   paymentProviders: string[];
   pushPublicKey: string | null;
+  /** connexions Google / Apple configurées (identifiants publics) */
+  auth?: { google: string | null; apple: string | null; passkeys: boolean };
 }
 
 export interface MediaImage { id?: Id; url: string; width?: number; height?: number; alt?: string | null; sources?: { format: string; width: number; url: string }[] }
@@ -99,6 +101,8 @@ export interface User {
   theme: string; unitSystem: string; isStaff: boolean; emailVerified: boolean; twoFactorEnabled: boolean;
   hasPassword: boolean; referralCode: string | null; createdAt: string;
   permissions?: string[]; unreadNotifications?: number;
+  /** nombre de passkeys (renvoyé par /me) */
+  passkeys?: number;
 }
 
 export interface ShippingOption {

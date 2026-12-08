@@ -13,12 +13,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Erreur interne';
     let code = 'INTERNAL';
+    let extra: Record<string, unknown> = {};
 
     if (error instanceof HttpException) {
       status = error.getStatus();
       const body = error.getResponse() as string | { message?: string | string[]; code?: string };
       message = typeof body === 'string' ? body : (body.message ?? error.message);
       code = (typeof body === 'object' && body.code) || HttpStatus[status] || 'ERROR';
+      // Données utiles au client posées volontairement dans l'erreur (ex. commande déjà payée, articles modifiés).
+      if (typeof body === 'object') { const { message: _m, code: _c, statusCode: _s, error: _e, ...rest } = body as Record<string, unknown>; extra = rest; }
     } else if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2002') [status, message, code] = [409, 'Cette valeur existe deja', 'DUPLICATE'];
       else if (error.code === 'P2025') [status, message, code] = [404, 'Element introuvable', 'NOT_FOUND'];
@@ -29,6 +32,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (e?.type === 'entity.too.large') [status, message, code] = [413, 'Fichier trop volumineux', 'TOO_LARGE'];
       else this.logger.error((error as Error)?.stack ?? String(error));
     }
-    res.status(status).json({ statusCode: status, code, message });
+    res.status(status).json({ ...extra, statusCode: status, code, message });
   }
 }

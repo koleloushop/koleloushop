@@ -58,6 +58,7 @@ model User {
 
   roles             UserRole[]
   sessions          Session[]
+  passkeys          Passkey[]
   tokens            VerificationToken[]
   addresses         Address[]
   consents          Consent[]
@@ -111,6 +112,36 @@ model UserRole {
   role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
   @@id([userId, roleId])
+}
+
+/// Cle d'acces (passkey / WebAuthn) : Face ID, Touch ID, empreinte, Windows Hello ou cle de securite.
+model Passkey {
+  id           String    @id @default(cuid())
+  userId       String
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      Int       @default(0)
+  transports   String[]  @default([])
+  deviceType   String    @default("singleDevice")
+  backedUp     Boolean   @default(false)
+  name         String    @default("")
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Defi WebAuthn a usage unique (5 minutes).
+model PasskeyChallenge {
+  id        String   @id @default(cuid())
+  challenge String   @unique
+  purpose   String
+  userId    String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }
 
 model Session {

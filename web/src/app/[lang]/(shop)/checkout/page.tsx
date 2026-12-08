@@ -128,6 +128,11 @@ export default function CheckoutPage() {
       }
       throw new Error(t('checkout.unavailable'));
     } catch (e) {
+      // Le paiement précédent venait d'être accepté : on montre la commande au lieu de faire payer deux fois.
+      if (e instanceof ApiError && e.code === 'ALREADY_PAID') {
+        const d = (e.details || {}) as { orderId?: string; accessToken?: string };
+        if (d.orderId && d.accessToken) { router.push(`${href('/checkout/success')}?order=${d.orderId}&token=${d.accessToken}`); return; }
+      }
       const m = e instanceof ApiError ? e.message : errorText(e);
       setError(m); toast.error(m);
     } finally { setBusy(false); }

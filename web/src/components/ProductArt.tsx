@@ -3,6 +3,8 @@ import { ART, ART_KEYS } from './art-data';
 const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 
 const HINTS: [RegExp, string][] = [
+  [/micro.?onde|microwave|microondas|four\b|oven|horno/i, 'microwave'], [/friteuse|air ?fryer|freidora/i, 'airfryer'], [/cafeti[eè]re|caf[eé]|coffee|espresso|cafetera/i, 'coffee'],
+  [/bouteille|gourde|isotherme|bottle|thermos|botella/i, 'bottle'],
   [/karit|cream|cr[eè]me|baume|lotion|beurre|butter/i, 'cream'], [/s[eé]rum|huile|oil|visage|face/i, 'serum'], [/rouge|l[eè]vres|lip|maquill/i, 'lipstick'],
   [/parfum|perfume|eau de/i, 'perfume'], [/casserole|marmite|pot|cocotte/i, 'pot'], [/po[eê]le|pan|skillet/i, 'pan'], [/blender|mixeur|robot/i, 'blender'],
   [/bouilloire|kettle|th[eé]i/i, 'kettle'], [/couteau|knife/i, 'knife'], [/s[eè]che|dryer|lisseur|cheveux|hair/i, 'dryer'], [/cadeau|gift|coffret/i, 'gift'],

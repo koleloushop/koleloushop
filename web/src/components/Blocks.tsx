@@ -5,6 +5,7 @@ import { Newsletter } from './Newsletter';
 import { HeroSlider, type Slide } from './HeroSlider';
 import { DeptCard, Lookbook, Showcase, deptLink, hairLink } from './Visuals';
 import { fileUrl } from '@/lib/format';
+import { VISUAL_SLOTS, slotImage } from '@/lib/visual-slots';
 import type { Category, PageContent, ProductCard } from '@/lib/types';
 import type { TFn } from '@/lib/translate';
 
@@ -21,12 +22,15 @@ export function Blocks({ blocks, categories, lang, t }: { blocks: BlockData[]; c
         const cfg = b.config || {};
         switch (b.type) {
           case 'hero': {
-            // 1re diapositive : textes et image de l'administration ; puis cheveux et cuisine en photos.
+            // 1re diapositive : textes et image de l'administration ; puis cheveux et cuisine,
+            // dont les photos se remplacent aussi dans Admin → Contenu (sinon photos de la boutique).
             const custom = str(cfg.imageUrl) ? fileUrl(str(cfg.imageUrl))! : '';
+            const [hair, kitchen] = VISUAL_SLOTS.hero;
+            const slot = (s: typeof hair) => { const own = slotImage(cfg, s.key); return own ? { image: fileUrl(own)!, mobile: undefined, focus: '50% 35%' } : { image: s.image, mobile: s.mobile, focus: s.focus }; };
             const slides: Slide[] = [
               { eyebrow: str(c.eyebrow), title: str(c.title), text: str(c.text), button: str(c.button, t('common.seeMore')), href: p(str(cfg.url, '/departments')), image: custom || '/img/hero/beaute.webp', mobile: custom ? undefined : '/img/hero/beaute-m.webp', focus: custom ? str(cfg.focus, '50% 35%') : '50% 82%' },
-              { eyebrow: t('home.hero.hair.eyebrow'), title: t('home.hero.hair.title'), text: t('home.hero.hair.text'), button: t('home.hero.hair.button'), href: p(hairLink(categories, `/search?q=${encodeURIComponent(t('home.looks.q.locs'))}`)), image: '/img/hero/cheveux.webp', mobile: '/img/hero/cheveux-m.webp', focus: '50% 28%' },
-              { eyebrow: t('home.hero.kitchen.eyebrow'), title: t('home.hero.kitchen.title'), text: t('home.hero.kitchen.text'), button: t('home.hero.kitchen.button'), href: p(deptLink(categories, 'pot', '/departments')), image: '/img/hero/cuisine.webp', mobile: '/img/hero/cuisine-m.webp', focus: '50% 45%' },
+              { eyebrow: t('home.hero.hair.eyebrow'), title: t('home.hero.hair.title'), text: t('home.hero.hair.text'), button: t('home.hero.hair.button'), href: p(hairLink(categories, `/search?q=${encodeURIComponent(t('home.looks.q.locs'))}`)), ...slot(hair) },
+              { eyebrow: t('home.hero.kitchen.eyebrow'), title: t('home.hero.kitchen.title'), text: t('home.hero.kitchen.text'), button: t('home.hero.kitchen.button'), href: p(deptLink(categories, 'pot', '/departments')), ...slot(kitchen) },
             ];
             return (
               <div className="container" key={b.id}>
@@ -35,9 +39,9 @@ export function Blocks({ blocks, categories, lang, t }: { blocks: BlockData[]; c
             );
           }
           case 'showcase':
-            return <Showcase key={b.id} title={str(c.title)} categories={categories} p={p} t={t} />;
+            return <Showcase key={b.id} title={str(c.title)} config={cfg} categories={categories} p={p} t={t} />;
           case 'lookbook':
-            return <Lookbook key={b.id} title={str(c.title)} text={str(c.text)} categories={categories} p={p} t={t} />;
+            return <Lookbook key={b.id} title={str(c.title)} text={str(c.text)} config={cfg} categories={categories} p={p} t={t} />;
           case 'promises':
             return (
               <div className="container" key={b.id}>

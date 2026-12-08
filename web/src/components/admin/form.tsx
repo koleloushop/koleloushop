@@ -187,20 +187,26 @@ export function TagsInput({ value, onChange, placeholder }: { value: string[]; o
 }
 
 /** Choix d'une image de la médiathèque (l'adresse est enregistrée). */
-export function ImageField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/**
+ * Choix d'une photo dans la médiathèque. `placeholder` : photo affichée tant que rien n'est choisi
+ * (photo d'origine de la boutique) ; `size` : largeur de la version utilisée (1600 pour un bandeau).
+ */
+export function ImageField({ value, onChange, placeholder, size = 800 }: { value: string; onChange: (v: string) => void; placeholder?: string; size?: number }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const src = value ? fileUrl(value) : null;
   return (
     <div className="row" style={{ gap: 12 }}>
       <button type="button" className="adm-img" style={{ width: 84, flex: 'none' }} onClick={() => setOpen(true)} aria-label={t('adm.media.choose')}>
-        {src ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={src} alt="" /> : <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: 'var(--muted)' }}><Icon name="image" size={26} /></span>}
+        {src ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={src} alt="" />
+          : placeholder ? <>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={placeholder} alt="" style={{ opacity: .55 }} /><span className="adm-img-def">{t('adm.slot.default')}</span></>
+          : <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: 'var(--muted)' }}><Icon name="image" size={26} /></span>}
       </button>
       <div className="col" style={{ gap: 6 }}>
-        <button type="button" className="btn btn-soft btn-sm" onClick={() => setOpen(true)}>{t('adm.media.choose')}</button>
-        {value && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange('')}>{t('common.remove')}</button>}
+        <button type="button" className="btn btn-soft btn-sm" onClick={() => setOpen(true)}>{t(value || placeholder ? 'adm.slot.replace' : 'adm.media.choose')}</button>
+        {value && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange('')}>{t(placeholder ? 'adm.slot.reset' : 'common.remove')}</button>}
       </div>
-      <MediaPicker open={open} onClose={() => setOpen(false)} onPick={(m) => { const p = m[0]; if (p) onChange(mediaThumb(p, 800) || p.url); }} />
+      <MediaPicker open={open} onClose={() => setOpen(false)} onPick={(m) => { const p = m[0]; if (p) onChange(mediaThumb(p, size) || p.url); }} />
     </div>
   );
 }

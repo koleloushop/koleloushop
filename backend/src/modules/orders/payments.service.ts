@@ -14,6 +14,9 @@ export interface Started {
 
 const money = (cents: number) => (cents / 100).toFixed(2);
 
+/** Marque posée sur les remboursements faits par la boutique : les autres viennent du tableau de bord Stripe. */
+export const REFUND_SOURCE = 'koleloushop';
+
 /** Les numeros de carte ne passent jamais par ce serveur : Stripe et PayPal les recoivent directement. */
 @Injectable()
 export class PaymentsService {
@@ -86,12 +89,27 @@ export class PaymentsService {
     return { completed: capture?.status === 'COMPLETED', amountCents: Math.round(Number(capture?.amount?.value ?? 0) * 100) };
   }
 
-  async refund(provider: string, providerRef: string, amountCents: number, key: string): Promise<string> {
+  /** État réel d'un paiement Stripe (filet de sécurité si un webhook tarde ou n'arrive pas). */
+  async stripeIntent(providerRef: string) {
+    return this.stripe().paymentIntents.retrieve(providerRef);
+  }
+
+  /** Remboursements Stripe faits hors de la boutique (tableau de bord Stripe), réussis ou en cours. */
+  async stripeExternalRefunds(paymentIntent: string): Promise<{ id: string; amountCents: number }[]> {
+    const out: { id: string; amountCents: number }[] = [];
+    for await (const r of this.stripe().refunds.list({ payment_intent: paymentIntent, limit: 100 })) {
+      if (r.metadata?.source === REFUND_SOURCE) continue;
+      if (r.status === 'succeeded' || r.status === 'pending') out.push({ id: r.id, amountCents: r.amount });
+    }
+    return out;
+  }
+
+  async refund(provider: string, providerRef: string, amountCents: number, key: string, orderId?: string): Promise<string> {
     if (provider === 'fake') {
       if (env().NODE_ENV === 'production') throw new BadRequestException('Paiement factice interdit en production');
       return `fake_refund_${key}`;
     }
-    if (provider === 'stripe') return (await this.stripe().refunds.create({ payment_intent: providerRef, amount: amountCents }, { idempotencyKey: key })).id;
+    if (provider === 'stripe') return (await this.stripe().refunds.create({ payment_intent: providerRef, amount: amountCents, metadata: { source: REFUND_SOURCE, ...(orderId ? { orderId } : {}) } }, { idempotencyKey: key })).id;
     const order = await this.paypal(`/v2/checkout/orders/${encodeURIComponent(providerRef)}`, 'GET');
     const capture = order.purchase_units?.[0]?.payments?.captures?.[0];
     if (!capture) throw new BadRequestException('Capture PayPal introuvable');

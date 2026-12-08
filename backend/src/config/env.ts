@@ -67,6 +67,9 @@ const schema = z
     FAKE_PAYMENTS: bool,
     GOOGLE_CLIENT_ID: z.string().optional(),
     APPLE_CLIENT_ID: z.string().optional(),
+    /// Passkeys : domaine des cles (par defaut celui de WEB_URL) et origines supplementaires separees par des virgules
+    PASSKEY_RP_ID: z.string().optional(),
+    PASSKEY_ORIGINS: z.string().optional(),
     REMOVEBG_API_KEY: z.string().optional(),
     PHOTOROOM_API_KEY: z.string().optional(),
     ANTHROPIC_API_KEY: z.string().optional(),
@@ -83,12 +86,25 @@ const schema = z
     TRUST_PROXY: z.coerce.number().default(1),
   })
   .superRefine((e, ctx) => {
+    if (e.PASSKEY_RP_ID) {
+      let host = '';
+      try { host = new URL(e.WEB_URL).hostname; } catch { /* WEB_URL controle ailleurs */ }
+      if (host && host !== e.PASSKEY_RP_ID && !host.endsWith(`.${e.PASSKEY_RP_ID}`))
+        ctx.addIssue({ code: 'custom', path: ['PASSKEY_RP_ID'], message: `doit etre le domaine de WEB_URL (${host}) ou un domaine parent` });
+    }
     if (e.NODE_ENV === 'production' && e.FAKE_PAYMENTS)
       ctx.addIssue({ code: 'custom', path: ['FAKE_PAYMENTS'], message: 'interdit en production' });
     if (e.STORAGE_DRIVER === 's3' && (!e.S3_BUCKET || !e.S3_ACCESS_KEY_ID || !e.S3_SECRET_ACCESS_KEY))
       ctx.addIssue({ code: 'custom', path: ['S3_BUCKET'], message: 'configuration S3 incomplete' });
     if (e.NODE_ENV === 'production' && /change-me/i.test(e.JWT_SECRET + e.ENCRYPTION_KEY))
       ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'remplacez les secrets d\'exemple' });
+    // Sans secret de webhook, Stripe encaisse mais la boutique ne l'apprend que par la page de retour.
+    if (e.NODE_ENV === 'production' && e.STRIPE_SECRET_KEY && !e.STRIPE_WEBHOOK_SECRET)
+      ctx.addIssue({ code: 'custom', path: ['STRIPE_WEBHOOK_SECRET'], message: 'obligatoire en production avec Stripe (whsec_... du tableau de bord Stripe > Webhooks)' });
+    if (e.STRIPE_SECRET_KEY && !/^(sk|rk)_(test|live)_/.test(e.STRIPE_SECRET_KEY))
+      ctx.addIssue({ code: 'custom', path: ['STRIPE_SECRET_KEY'], message: 'cle secrete Stripe attendue (sk_test_... ou sk_live_...), pas la cle publique pk_...' });
+    if (e.STRIPE_WEBHOOK_SECRET && !e.STRIPE_WEBHOOK_SECRET.startsWith('whsec_'))
+      ctx.addIssue({ code: 'custom', path: ['STRIPE_WEBHOOK_SECRET'], message: 'doit commencer par whsec_' });
   });
 
 export type Env = z.infer<typeof schema>;
@@ -104,5 +120,21 @@ export function env(): Env {
     throw new Error(`Configuration invalide (.env) :\n${lines.join('\n')}`);
   }
   cache = parsed.data;
+  // Documentation de l'API : fermée par défaut en production (sauf SWAGGER_ENABLED=true explicite).
+  if (cache.NODE_ENV === 'production' && cleaned.SWAGGER_ENABLED === undefined) cache.SWAGGER_ENABLED = false;
   return cache;
+}
+
+/** Réglages acceptés mais risqués en production : listés au démarrage pour ne pas être oubliés. */
+export function productionWarnings(e: Env = env()): string[] {
+  if (e.NODE_ENV !== 'production') return [];
+  const out: string[] = [];
+  if (e.MAIL_DRIVER === 'console') out.push('MAIL_DRIVER=console : aucun e-mail client (confirmation, remboursement) ne part reellement.');
+  if (e.STORAGE_DRIVER === 'local') out.push('STORAGE_DRIVER=local : les photos sont perdues a chaque redeploiement sans disque persistant (preferez s3 / Cloudflare R2).');
+  if (e.STRIPE_SECRET_KEY?.includes('_test_')) out.push('Stripe en mode TEST : aucun vrai paiement ne sera encaisse.');
+  if (e.PAYPAL_CLIENT_ID && e.PAYPAL_ENV !== 'live') out.push('PayPal en mode sandbox.');
+  if (!e.ADMIN_2FA_REQUIRED) out.push('ADMIN_2FA_REQUIRED=false : la double authentification de l\'equipe est conseillee.');
+  if (!e.TURNSTILE_SECRET) out.push('TURNSTILE_SECRET absent : pas de captcha sur les formulaires publics.');
+  if (/localhost/.test(e.WEB_URL + e.API_URL)) out.push('WEB_URL / API_URL pointent encore vers localhost (liens des e-mails faux).');
+  return out;
 }

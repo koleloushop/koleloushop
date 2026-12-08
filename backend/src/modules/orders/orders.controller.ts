@@ -101,7 +101,9 @@ export class MyOrdersController {
 
   @HttpCode(200) @Post(':id/cancel')
   async cancel(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body() dto: ReasonDto) {
-    await this.orders.owned(id, u.id);
+    // Le client annule seul tant que la commande n'est pas en préparation (même règle que le bouton affiché).
+    const mine = await this.orders.owned(id, u.id);
+    if (!['PENDING_PAYMENT', 'PAID'].includes(mine.status)) throw new BadRequestException({ code: 'NOT_CANCELLABLE', message: 'Commande deja en preparation : contactez-nous ou demandez un retour' });
     return customerOrder(await this.lifecycle.cancel(id, dto.reason || 'Annulee par le client'));
   }
 
@@ -172,7 +174,8 @@ export class AdminOrdersController {
     return this.lifecycle.event(id, 'note', dto.message, { userId: u.id, isPublic: dto.isPublic ?? false });
   }
 
-  @Can('orders.update') @HttpCode(200) @Post(':id/cancel')
+  /** Annuler une commande payée la rembourse : il faut aussi le droit de rembourser. */
+  @Can('orders.update', 'orders.refund') @HttpCode(200) @Post(':id/cancel')
   async cancel(@Param('id') id: string, @Body() dto: ReasonDto, @CurrentUser() u: AuthUser) {
     await this.lifecycle.cancel(id, dto.reason || 'Annulee par la boutique', u.id);
     return this.orders.detail(id);

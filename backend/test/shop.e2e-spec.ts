@@ -9,6 +9,8 @@ process.env.MAIL_DRIVER = 'console';
 import '../src/config/load-env';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'crypto';
+import { isoBase64URL, isoCBOR } from '@simplewebauthn/server/helpers';
 import sharp from 'sharp';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
@@ -140,6 +142,25 @@ describe('KoLelouShop : de l\'inscription au colis livre', () => {
     expect(mails.some((m) => m.to === email && m.html.includes('9400111899223857412345'))).toBe(true);
   });
 
+  it('rembourse un retour une seule fois, meme en double clic', async () => {
+    const order = await db.order.findUniqueOrThrow({ where: { id: state.order.orderId }, include: { items: true } });
+    const item = order.items.find((i) => !i.isGift)!;
+    const asked = await http().post(`/v1/me/orders/${order.id}/returns`).set(as(state.client)).send({ reason: 'changed_mind', items: [{ orderItemId: item.id, quantity: 1 }] }).expect(201);
+    await http().post(`/v1/admin/returns/${asked.body.id}/approve`).set(as(state.admin)).send({ returnAddress: '1 Warehouse Way, Houston, TX 77002' }).expect(200);
+    const both = await Promise.all([1, 2].map(() => http().post(`/v1/admin/returns/${asked.body.id}/refund`).set(as(state.admin)).send({})));
+    expect(both.filter((r) => r.status < 300)).toHaveLength(1);
+    const after = await db.order.findUniqueOrThrow({ where: { id: order.id }, include: { refunds: true } });
+    expect(after.refunds).toHaveLength(1);
+    expect(after.refundedCents).toBe(after.refunds[0].amountCents);
+    expect((await db.returnRequest.findUniqueOrThrow({ where: { id: asked.body.id } })).status).toBe('REFUNDED');
+  });
+
+  it('refuse l\'annulation par le client une fois la commande en preparation ou expediee', async () => {
+    const res = await http().post(`/v1/me/orders/${state.order.orderId}/cancel`).set(as(state.client)).send({});
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('NOT_CANCELLABLE');
+  });
+
   it('rembourse sans depasser le montant paye', async () => {
     await http().post(`/v1/admin/orders/${state.order.orderId}/refunds`).set(as(state.admin)).send({ amountCents: 9_999_999 }).expect(400);
     await http().post(`/v1/admin/orders/${state.order.orderId}/refunds`).set(as(state.admin)).send({ amountCents: 500, reason: 'geste commercial' }).expect((r) => expect(r.status).toBeLessThan(300));
@@ -164,6 +185,61 @@ describe('KoLelouShop : de l\'inscription au colis livre', () => {
     await http().post('/v1/contact').send({ name: 'Paul', email: `paul.${run}@example.com`, subject: 'Question', message: 'Livrez-vous a Hawai ?' }).expect((r) => expect(r.status).toBeLessThan(300));
     await http().post('/v1/newsletter').send({ email: `news.${run}@example.com` }).expect((r) => expect(r.status).toBeLessThan(300));
     await http().get('/v1/admin/messages').set(as(state.admin)).expect(200);
+  });
+
+  it('connecte avec une passkey (Face ID / empreinte), sans rejeu possible', async () => {
+    // authentificateur logiciel : cle ES256, comme Face ID ou une empreinte
+    const origin = new URL(process.env.WEB_URL || 'http://localhost:3000').origin;
+    const rpHash = createHash('sha256').update(process.env.PASSKEY_RP_ID || new URL(origin).hostname).digest();
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const jwk = publicKey.export({ format: 'jwk' }) as { x: string; y: string };
+    const credId = randomBytes(16);
+    const id = isoBase64URL.fromBuffer(credId);
+    const b64 = (b: Buffer | Uint8Array) => isoBase64URL.fromBuffer(new Uint8Array(b));
+    const clientData = (type: string, challenge: string) => Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
+    const counter = (n: number) => { const c = Buffer.alloc(4); c.writeUInt32BE(n); return c; };
+    const cose = isoCBOR.encode(new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, isoBase64URL.toBuffer(jwk.x)], [-3, isoBase64URL.toBuffer(jwk.y)]]));
+    const len = Buffer.alloc(2); len.writeUInt16BE(credId.length);
+    // drapeaux : presence (0x01) + verification de la personne (0x04) + cle jointe (0x40)
+    const regAuthData = Buffer.concat([rpHash, Buffer.from([0x45]), counter(0), Buffer.alloc(16), len, credId, Buffer.from(cose)]);
+
+    const token = await register(`pk.${run}@example.com`);
+    await http().post('/v1/auth/passkeys/register/options').expect(401);
+    const reg = await http().post('/v1/auth/passkeys/register/options').set(as(token)).expect(200);
+    expect(reg.body.options.authenticatorSelection.userVerification).toBe('required');
+    const attestation = isoCBOR.encode(new Map<string, string | Uint8Array | Map<string, string>>([['fmt', 'none'], ['attStmt', new Map<string, string>()], ['authData', new Uint8Array(regAuthData)]]));
+    const added = await http().post('/v1/auth/passkeys/register').set(as(token)).set('User-Agent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1').send({
+      challengeId: reg.body.challengeId,
+      response: { id, rawId: id, type: 'public-key', clientExtensionResults: {}, response: { clientDataJSON: b64(clientData('webauthn.create', reg.body.options.challenge)), attestationObject: b64(attestation), transports: ['internal'] } },
+    }).expect(201);
+    expect(added.body.name).toBe('iPhone · Safari');
+    expect(mails.some((m) => m.to === `pk.${run}@example.com` && /cl. d.acc.s|passkey/i.test(m.subject))).toBe(true);
+    expect((await http().get('/v1/me').set(as(token)).expect(200)).body.passkeys).toBe(1);
+
+    const assertion = async (n: number) => {
+      const opts = await http().post('/v1/auth/passkeys/login/options').expect(200);
+      expect(opts.body.options.allowCredentials).toEqual([]);
+      const authData = Buffer.concat([rpHash, Buffer.from([0x05]), counter(n)]);
+      const cd = clientData('webauthn.get', opts.body.options.challenge);
+      const signature = sign('sha256', Buffer.concat([authData, createHash('sha256').update(cd).digest()]), privateKey);
+      return { challengeId: opts.body.challengeId, response: { id, rawId: id, type: 'public-key', clientExtensionResults: {}, response: { clientDataJSON: b64(cd), authenticatorData: b64(authData), signature: b64(signature) } } };
+    };
+    const first = await assertion(1);
+    const ok = await http().post('/v1/auth/passkeys/login').send(first).expect(200);
+    expect(ok.body.accessToken).toBeTruthy();
+    expect(ok.body.user.email).toBe(`pk.${run}@example.com`);
+    // le meme defi ne sert qu'une fois
+    expect((await http().post('/v1/auth/passkeys/login').send(first).expect(400)).body.code).toBe('PASSKEY_EXPIRED');
+    // signature falsifiee refusee
+    const forged = await assertion(2);
+    forged.response.response.signature = b64(randomBytes(70));
+    expect((await http().post('/v1/auth/passkeys/login').send(forged).expect(401)).body.code).toBe('PASSKEY_FAILED');
+
+    const list = await http().get('/v1/auth/passkeys').set(as(token)).expect(200);
+    expect(list.body[0].lastUsedAt).toBeTruthy();
+    await http().patch(`/v1/auth/passkeys/${list.body[0].id}`).set(as(token)).send({ name: 'Mon iPhone' }).expect(200);
+    await http().delete(`/v1/auth/passkeys/${list.body[0].id}`).set(as(ok.body.accessToken)).expect(200);
+    expect((await http().post('/v1/auth/passkeys/login').send(await assertion(3)).expect(401)).body.code).toBe('PASSKEY_UNKNOWN');
   });
 
   it('execute toutes les taches automatiques', async () => {

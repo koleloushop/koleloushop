@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { get } from '@/lib/api';
+import { get, post } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useCart } from '@/lib/cart';
 import { Icon } from '@/components/Icon';
@@ -13,6 +13,7 @@ import type { CustomerOrder } from '@/lib/types';
 function Success() {
   const sp = useSearchParams();
   const token = sp.get('token') || '';
+  const orderId = sp.get('order') || '';
   const { t, href, money, date } = useI18n();
   const cart = useCart();
   const [order, setOrder] = useState<CustomerOrder | null>(null);
@@ -25,6 +26,8 @@ function Success() {
     let alive = true;
     const load = async () => {
       try {
+        // Stripe : on demande au serveur de vérifier le paiement auprès de Stripe (sans attendre le webhook).
+        if (orderId && sp.get('payment_intent') && [0, 2, 5, 9].includes(tries)) await post(`/checkout/${orderId}/sync`, { accessToken: token }, { auth: false }).catch(() => undefined);
         const o = await get<CustomerOrder>(`/orders/access/${token}`, undefined, { auth: false });
         if (!alive) return;
         setOrder(o);
@@ -43,6 +46,7 @@ function Success() {
         {waiting ? <span className="spinner" style={{ width: 44, height: 44 }} /> : <div className="success-anim"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg></div>}
         <h1>{waiting ? t('checkout.confirming') : t('checkout.thanks')}</h1>
         {order && <p className="muted">{t('checkout.orderNumber', { number: order.number })} · {t('checkout.confirmationMail')}</p>}
+        {waiting && tries >= 12 && <p className="alert alert-warn" style={{ maxWidth: 520 }}><Icon name="alert" size={18} />{t('checkout.slowConfirm')}</p>}
       </div>
       {order && !waiting && (
         <>

@@ -3,10 +3,11 @@ import { Icon } from './Icon';
 import { fileUrl } from '@/lib/format';
 import type { Category } from '@/lib/types';
 import type { TFn } from '@/lib/translate';
+import { VISUAL_SLOTS, slotImage } from '@/lib/visual-slots';
 
 /**
  * Photos de la boutique (dossier public/img) : rayons, vitrine et inspiration coiffures.
- * Une image choisie dans l'administration reste toujours prioritaire.
+ * Une image choisie dans l'administration (rayon, ou emplacement photo du bloc) reste toujours prioritaire.
  */
 const DEPT_PHOTOS = ['sparkles', 'pot', 'plug', 'home', 'bag', 'baby', 'gift', 'tag', 'hair', 'face'];
 const DEPT_ALIAS: Record<string, string> = { utensils: 'pot', lamp: 'home', shirt: 'bag' };
@@ -49,13 +50,17 @@ export function DeptCard({ c, href, t, i }: { c: Category; href: string; t: TFn;
   );
 }
 
-/** Vitrine éditoriale : 3 grandes photos (beauté, cuisine, soin). */
-export function Showcase({ title, categories, p, t }: { title: string; categories: Category[]; p: (path: string) => string; t: TFn }) {
-  const tiles = [
-    { img: '/img/showcase/beaute.webp', focus: '30% 30%', key: 'beauty', to: deptLink(categories, 'sparkles', '/departments') },
-    { img: '/img/showcase/cuisine.webp', focus: '50% 40%', key: 'kitchen', to: deptLink(categories, 'pot', '/departments') },
-    { img: '/img/showcase/soin.webp', focus: '50% 35%', key: 'care', to: `/search?q=${encodeURIComponent(t('home.show.care.q'))}` },
-  ];
+/** Vitrine éditoriale : 3 grandes photos (beauté, cuisine, soin), remplaçables dans Admin → Contenu. */
+export function Showcase({ title, config, categories, p, t }: { title: string; config?: Record<string, unknown>; categories: Category[]; p: (path: string) => string; t: TFn }) {
+  const links: Record<string, string> = {
+    beauty: deptLink(categories, 'sparkles', '/departments'),
+    kitchen: deptLink(categories, 'pot', '/departments'),
+    care: `/search?q=${encodeURIComponent(t('home.show.care.q'))}`,
+  };
+  const tiles = VISUAL_SLOTS.showcase.map((s) => {
+    const own = slotImage(config, s.key);
+    return { key: s.key, img: own ? fileUrl(own)! : s.image, focus: own ? '50% 35%' : s.focus, to: links[s.key] };
+  });
   return (
     <section className="section">
       <div className="container">
@@ -79,17 +84,9 @@ export function Showcase({ title, categories, p, t }: { title: string; categorie
   );
 }
 
-const LOOKS = [
-  { img: 'locs-tropical', key: 'locs' },
-  { img: 'box-braids', key: 'box' },
-  { img: 'tresses-feed-in', key: 'feedin' },
-  { img: 'locs-sourire', key: 'locs2' },
-  { img: 'tresses-collees', key: 'cornrows' },
-  { img: 'locs-chignon', key: 'updo' },
-];
-
-/** Inspiration coiffures : galerie de looks qui renvoie vers les mèches. */
-export function Lookbook({ title, text, categories, p, t }: { title: string; text: string; categories: Category[]; p: (path: string) => string; t: TFn }) {
+/** Inspiration coiffures : galerie de looks qui renvoie vers les mèches (photos remplaçables dans Admin → Contenu). */
+export function Lookbook({ title, text, config, categories, p, t }: { title: string; text: string; config?: Record<string, unknown>; categories: Category[]; p: (path: string) => string; t: TFn }) {
+  const looks = VISUAL_SLOTS.lookbook.map((s) => { const own = slotImage(config, s.key); return { key: s.key, img: own ? fileUrl(own)! : s.image }; });
   return (
     <section className="section">
       <div className="container">
@@ -102,10 +99,10 @@ export function Lookbook({ title, text, categories, p, t }: { title: string; tex
           <Link href={p(hairLink(categories, `/search?q=${encodeURIComponent(t('home.looks.q.locs'))}`))} className="btn btn-soft">{t('home.looks.cta')}<Icon name="chev" size={16} /></Link>
         </div>
         <div className="looks">
-          {LOOKS.map((l, i) => (
+          {looks.map((l, i) => (
             <Link key={l.key} href={p(`/search?q=${encodeURIComponent(t(`home.looks.q.${l.key}`))}`)} className="look rise" style={{ ['--i' as string]: i }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/img/looks/${l.img}.webp`} alt={t(`home.looks.${l.key}`)} loading="lazy" decoding="async" />
+              <img src={l.img} alt={t(`home.looks.${l.key}`)} loading="lazy" decoding="async" />
               <span className="look-tag">{t(`home.looks.${l.key}`)}</span>
               <span className="look-shop" aria-label={t('home.looks.shop')}><Icon name="bag" size={15} /><span className="look-shop-txt">{t('home.looks.shop')}</span></span>
             </Link>

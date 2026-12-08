@@ -52,6 +52,10 @@ class CheckoutController {
   @Public() @HttpCode(200) @Post('paypal/:orderId/capture')
   capture(@Param('orderId') id: string, @Body() dto: AccessDto) { return this.checkout.capturePaypal(id, dto.accessToken); }
 
+  /** Page de retour : confirme le paiement Stripe auprès de Stripe, sans attendre le webhook. */
+  @Public() @Throttle({ default: { limit: 30, ttl: 60_000 } }) @HttpCode(200) @Post(':orderId/sync')
+  sync(@Param('orderId') id: string, @Body() dto: AccessDto) { return this.checkout.syncStripe(id, dto.accessToken); }
+
   /** Developpement uniquement (FAKE_PAYMENTS=true). */
   @Public() @HttpCode(200) @Post('fake/:orderId')
   fake(@Param('orderId') id: string, @Body() dto: FakeDto) { return this.checkout.fakePay(id, dto.accessToken, dto.outcome); }
@@ -76,7 +80,7 @@ class PaymentWebhooksController {
       if (event.type === 'payment_intent.succeeded' || event.type === 'payment_intent.payment_failed') {
         const intent = event.data.object;
         const orderId = intent.metadata?.orderId;
-        if (!orderId) return;
+        if (!orderId || intent.currency !== 'usd') return;
         if (event.type === 'payment_intent.succeeded') await this.orders.markPaid(orderId, { provider: 'stripe', providerRef: intent.id, amountCents: intent.amount_received, method: intent.payment_method_types?.[0] });
         else await this.checkout.failed(orderId, 'stripe', intent.id);
       } else if (event.type === 'charge.dispute.created') {
@@ -84,7 +88,10 @@ class PaymentWebhooksController {
         if (ref) await this.checkout.disputed('stripe', String(ref));
       } else if (event.type === 'charge.refunded') {
         const charge = event.data.object;
-        if (charge.payment_intent) await this.checkout.externalRefund('stripe', String(charge.payment_intent), charge.amount_refunded, charge.id);
+        if (charge.payment_intent) {
+          const pi = String(charge.payment_intent);
+          await this.checkout.externalRefund('stripe', pi, await this.payments.stripeExternalRefunds(pi));
+        }
       }
     });
   }

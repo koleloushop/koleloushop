@@ -229,3 +229,17 @@ a.setup-row:hover { background: var(--tint); transform: translateX(2px); }
 .i18n-badge { min-width: 34px; justify-content: center; flex: none; }
 .i18n-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px; border-radius: 14px; background: var(--surface); animation: i18n-in .25s var(--ease) both; }
 @keyframes i18n-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Emplacements photo des blocs de l'accueil */
+.slot-box { border: 1px dashed var(--border); border-radius: 16px; padding: 12px 14px 14px; margin: 0; min-width: 0; }
+.slot-box legend { padding: 0 6px; font-weight: 800; font-size: .9rem; }
+.slot-grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .slot-grid { grid-template-columns: 1fr 1fr; } }
+.adm-img-def { position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 999px; background: rgba(0, 0, 0, .6); color: #fff; font-size: .62rem; font-weight: 800; }
+
+/* Liste des blocs de l'accueil : sur mobile, les boutons passent sous le titre (le titre garde toute la largeur). */
+.block-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; animation: fade-up .3s var(--ease) both; }
+.block-row-main { flex: 1 1 220px; min-width: 0; }
+.block-row-title { display: block; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.block-row-tools { flex: none; gap: 6px; }
+@media (max-width: 560px) { .block-row-tools { flex: 1 1 100%; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--border); } }

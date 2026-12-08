@@ -14,6 +14,7 @@ import { RichText } from '@/components/admin/RichText';
 import { EntityPicker } from '@/components/admin/Pickers';
 import { DataTable, PageHead, StatusBadge, Tabs } from '@/components/admin/ui';
 import Link from 'next/link';
+import { VISUAL_SLOTS, slotImage } from '@/lib/visual-slots';
 
 type Obj = Record<string, unknown>;
 interface PageTr { locale: string; title: string; slug: string; body: string; seoTitle?: string | null; seoDescription?: string | null }
@@ -150,9 +151,9 @@ function Home() {
       <div className="spread"><span className="muted small">{t('adm.content.homeSub')}</span>{canWrite && <button className="btn btn-sm" onClick={() => setEdit({ type: 'hero', isActive: true, config: {}, content: {} })}><Icon name="plus" size={16} />{t('adm.content.addBlock')}</button>}</div>
       <div className="stack" style={{ gap: 8 }}>
         {blocks.map((b, i) => (
-          <div key={b.id} className="card spread" style={{ padding: '10px 14px', gap: 10, opacity: b.isActive ? 1 : .55, animation: 'fade-up .3s var(--ease) both' }}>
-            <span className="row" style={{ minWidth: 0 }}><span className="fiche-icon"><Icon name={BLOCKS[b.type]?.icon || 'box'} size={18} /></span><span style={{ minWidth: 0 }}><b>{title(b)}</b><span className="muted xs" style={{ display: 'block' }}>{t(`adm.block.${b.type}`)}</span></span></span>
-            {canWrite && <span className="row" style={{ flex: 'none' }}>
+          <div key={b.id} className="card block-row" style={{ opacity: b.isActive ? 1 : .55 }}>
+            <span className="row block-row-main"><span className="fiche-icon"><Icon name={BLOCKS[b.type]?.icon || 'box'} size={18} /></span><span style={{ minWidth: 0 }}><b className="block-row-title">{title(b)}</b><span className="muted xs" style={{ display: 'block' }}>{t(`adm.block.${b.type}`)}</span></span></span>
+            {canWrite && <span className="row block-row-tools">
               <button className="btn btn-icon btn-sm btn-ghost" disabled={i === 0} onClick={() => void move(i, -1)} aria-label="↑"><Icon name="up" size={15} /></button>
               <button className="btn btn-icon btn-sm btn-ghost" disabled={i === blocks.length - 1} onClick={() => void move(i, 1)} aria-label="↓"><Icon name="down" size={15} /></button>
               <label className="switch"><input type="checkbox" checked={b.isActive} onChange={() => void toggle(b)} /><span /></label>
@@ -218,7 +219,20 @@ function BlockForm({ block, pageId, onClose, onDone }: { block: Partial<Block>; 
             {spec.area?.includes(k) ? <textarea className="textarea" rows={k === 'items' ? 5 : 3} value={String(cur[k] ?? '')} placeholder={k === 'items' ? t('adm.block.itemsHint') : undefined} onChange={(e) => setC(k, e.target.value)} /> : <input className="input" value={String(cur[k] ?? '')} onChange={(e) => setC(k, e.target.value)} />}
           </label>
         ))}
-        {(type === 'hero' || type === 'banner') && <div className="field"><span>{t('adm.image')}</span><ImageField value={String(cfg.imageUrl ?? '')} onChange={(v) => setCfg({ ...cfg, imageUrl: v })} /></div>}
+        {(type === 'hero' || type === 'banner') && <div className="field"><span>{type === 'hero' ? t('adm.slot.hero.main') : t('adm.image')}</span><ImageField value={String(cfg.imageUrl ?? '')} placeholder={type === 'hero' ? '/img/hero/beaute.webp' : undefined} size={1600} onChange={(v) => setCfg({ ...cfg, imageUrl: v })} /></div>}
+        {(type === 'hero' || type === 'showcase' || type === 'lookbook') && (
+          <fieldset className="slot-box">
+            <legend>{t('adm.slot.title')}</legend>
+            <p className="muted small" style={{ margin: '0 0 10px' }}>{t('adm.slot.hint')}</p>
+            <div className="slot-grid">
+              {VISUAL_SLOTS[type].map((sl) => (
+                <div className="field" key={sl.key}><span>{t(sl.label)}</span>
+                  <ImageField value={slotImage(cfg, sl.key)} placeholder={sl.image} size={type === 'hero' ? 1600 : 1000} onChange={(v) => { const images = { ...((cfg.images as Record<string, string>) || {}) }; if (v) images[sl.key] = v; else delete images[sl.key]; setCfg({ ...cfg, images }); }} />
+                </div>
+              ))}
+            </div>
+          </fieldset>
+        )}
         {(type === 'hero' || type === 'banner') && <label className="field"><span>{t('adm.banners.link')}</span><input className="input" value={String(cfg.url ?? '')} placeholder="/c/cosmetics" onChange={(e) => setCfg({ ...cfg, url: e.target.value })} /></label>}
         {type === 'banner' && <label className="field"><span>{t('adm.banners.placement')}</span><select className="select" value={String(cfg.placement ?? 'home')} onChange={(e) => setCfg({ ...cfg, placement: e.target.value })}>{['home', 'category', 'cart'].map((x) => <option key={x} value={x}>{t(`adm.banners.place.${x}`)}</option>)}</select></label>}
         {type === 'collection' && <label className="field"><span>{t('adm.collections.title')}</span><select className="select" value={String(cfg.collectionKey ?? '')} onChange={(e) => setCfg({ ...cfg, collectionKey: e.target.value })}><option value="">—</option>{collections.map((c) => <option key={String(c.key)} value={String(c.key)}>{trName(c, locale)}</option>)}</select></label>}

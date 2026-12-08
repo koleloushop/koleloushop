@@ -110,6 +110,10 @@ export class ReturnsService {
     return this.step(id, ['APPROVED'], 'RECEIVED', { adminNote: d.note });
   }
 
+  /**
+   * Le retour est réservé (passé « remboursé ») AVANT l'appel au prestataire : un double clic ou deux
+   * personnes de l'équipe en même temps ne remboursent jamais deux fois. En cas d'échec, il revient à son état.
+   */
   async refund(id: string, d: RefundReturnDto, userId: string) {
     const r = await this.get(id);
     if (!['APPROVED', 'RECEIVED'].includes(r.status)) throw new BadRequestException('Retour non approuve');
@@ -118,9 +122,19 @@ export class ReturnsService {
     const tax = taxable > 0 ? Math.round((r.order.taxCents * goods) / taxable) : 0;
     const max = r.order.totalCents + r.order.giftCardCents - r.order.refundedCents;
     const amount = Math.min(d.amountCents ?? goods + tax, max);
-    await this.orders.refund(r.orderId, amount, `Retour ${r.id.slice(-6)}`, userId);
+    if (amount <= 0) throw new BadRequestException('Rien a rembourser sur cette commande');
+    const claimed = await this.db.returnRequest.updateMany({ where: { id, status: r.status }, data: { status: 'REFUNDED', refundCents: amount } });
+    if (!claimed.count) throw new BadRequestException('Ce retour vient d\'etre traite, rechargez la page');
+    try {
+      await this.orders.refund(r.orderId, amount, `Retour ${r.id.slice(-6)}`, userId, { silent: true });
+    } catch (e) {
+      await this.db.returnRequest.update({ where: { id }, data: { status: r.status, refundCents: r.refundCents } });
+      throw e;
+    }
     if (d.restock ?? true) await this.orders.restock(r.items.map((i) => ({ orderItemId: i.orderItemId, quantity: i.quantity })), 'return', r.order.number, userId);
-    const out = await this.step(id, ['APPROVED', 'RECEIVED'], 'REFUNDED', { refundCents: amount });
+    await this.orders.event(r.orderId, 'return_refunded');
+    const out = await this.get(id);
+    await this.orders.notifyCustomer(out.order, 'return.update', { status: (STATUS_TEXT[out.order.locale] ?? STATUS_TEXT.en).REFUNDED, note: formatMoney(amount, out.order.locale) });
     return { ...out, message: formatMoney(amount, 'fr') };
   }
 

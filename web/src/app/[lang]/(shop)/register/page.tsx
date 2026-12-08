@@ -7,7 +7,9 @@ import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useToast } from '@/lib/toast';
 import { safeNext } from '@/lib/next';
-import { AuthCard, CodeInput } from '@/components/AuthCard';
+import { AuthCard, AuthInput, CodeInput } from '@/components/AuthCard';
+import { SocialButtons, useSocialConfig, type SocialNames, type SocialProvider } from '@/components/SocialSignIn';
+import type { User } from '@/lib/types';
 import { Icon } from '@/components/Icon';
 
 function strength(p: string): number {
@@ -33,6 +35,17 @@ function RegisterForm() {
   const [error, setError] = useState('');
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const score = strength(f.password);
+  const socialCfg = useSocialConfig();
+
+  /** Inscription en un geste avec Google ou Apple (le backend crée le compte, e-mail déjà vérifié). */
+  const withSocial = async (provider: SocialProvider, idToken: string, names?: SocialNames) => {
+    setBusy(true); setError('');
+    try {
+      const r = await post<{ accessToken?: string; twoFactorRequired?: boolean; user?: User }>(`/auth/oauth/${provider}`, { idToken, ...names, locale }, { auth: false });
+      if (r.twoFactorRequired) { toast.ok(t('auth.social2faLogin')); router.replace(`${href('/login')}?next=${encodeURIComponent(next)}`); return; }
+      if (r.accessToken) { await adopt({ accessToken: r.accessToken, user: r.user }, provider); router.replace(next); }
+    } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,11 +68,11 @@ function RegisterForm() {
 
   if (step === 'code') {
     return (
-      <AuthCard title={t('auth.verifyTitle')} subtitle={t('auth.verifySub', { email: f.email })}>
-        <form className="col" onSubmit={verify}>
+      <AuthCard title={t('auth.verifyTitle')} subtitle={t('auth.verifySub', { email: f.email })} icon="mail">
+        <form className="auth-form" onSubmit={verify}>
           <CodeInput value={code} onChange={setCode} />
           {error && <div className="alert alert-danger" role="alert"><Icon name="alert" size={18} />{error}</div>}
-          <button className="btn btn-lg btn-block" disabled={busy || code.length < 6}>{busy ? <span className="spinner" /> : t('auth.verify')}</button>
+          <button className="btn btn-lg btn-block auth-submit" disabled={busy || code.length < 6}>{busy ? <span className="spinner" /> : t('auth.verify')}</button>
           <button type="button" className="link-btn" onClick={resend}>{t('auth.resend')}</button>
         </form>
       </AuthCard>
@@ -67,25 +80,30 @@ function RegisterForm() {
   }
 
   return (
-    <AuthCard title={t('auth.createTitle')} subtitle={t('auth.createSub')}>
-      <form className="col" onSubmit={submit}>
-        <div className="form-grid cols-2">
-          <div className="field"><label>{t('address.firstName')}</label><input className="input" required value={f.firstName} onChange={set('firstName')} autoComplete="given-name" /></div>
-          <div className="field"><label>{t('address.lastName')}</label><input className="input" required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" /></div>
+    <AuthCard title={t('auth.createTitle')} subtitle={t('auth.createSub')} icon="sparkles">
+      {(socialCfg.google || socialCfg.apple) && (
+        <>
+          <SocialButtons onToken={(p, token, names) => void withSocial(p, token, names)} onError={() => setError(t('auth.socialFailed'))} />
+          <div className="auth-or"><span>{t('auth.or')}</span></div>
+        </>
+      )}
+      <form className="auth-form" onSubmit={submit}>
+        <div className="auth-pair">
+          <AuthInput icon="user" label={t('address.firstName')} required value={f.firstName} onChange={set('firstName')} autoComplete="given-name" />
+          <AuthInput icon="user" label={t('address.lastName')} required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" />
         </div>
-        <div className="field"><label>{t('auth.email')}</label><input className="input" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></div>
-        <div className="field"><label>{t('address.phone')} <span className="muted">({t('common.optional')})</span></label><input className="input" type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" /></div>
-        <div className="field">
-          <label>{t('auth.password')}</label>
-          <input className="input" type="password" required minLength={8} value={f.password} onChange={set('password')} autoComplete="new-password" />
-          <div className="progress" aria-hidden="true" style={{ height: 6 }}><i key={score} style={{ width: `${score * 25}%`, background: score < 2 ? 'var(--danger)' : score < 3 ? 'var(--warn)' : 'var(--ok)' }} /></div>
+        <AuthInput icon="mail" label={t('auth.email')} type="email" inputMode="email" required value={f.email} onChange={set('email')} autoComplete="email" />
+        <AuthInput icon="phone" label={`${t('address.phone')} (${t('common.optional')})`} type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" />
+        <div>
+          <AuthInput icon="lock" label={t('auth.password')} type="password" required minLength={8} value={f.password} onChange={set('password')} autoComplete="new-password" />
+          <div className="auth-strength" aria-hidden="true"><i key={score} style={{ width: `${Math.max(score, f.password ? 1 : 0) * 25}%`, background: score < 2 ? 'var(--danger)' : score < 3 ? 'var(--warn)' : 'var(--ok)' }} /></div>
           <span className="hint">{t('auth.passwordHint')}</span>
         </div>
-        <label className="check"><input type="checkbox" checked={f.marketing} onChange={set('marketing')} />{t('auth.marketing')}</label>
+        <label className="check small"><input type="checkbox" checked={f.marketing} onChange={set('marketing')} />{t('auth.marketing')}</label>
         {error && <div className="alert alert-danger" role="alert"><Icon name="alert" size={18} />{error}</div>}
-        <button className="btn btn-lg btn-block" disabled={busy}>{busy ? <span className="spinner" /> : t('auth.signUp')}</button>
+        <button className="btn btn-lg btn-block auth-submit" disabled={busy}>{busy ? <span className="spinner" /> : <>{t('auth.signUp')}<Icon name="chev" size={18} /></>}</button>
       </form>
-      <p className="center small muted">{t('auth.haveAccount')} <Link href={href('/login')}>{t('auth.signIn')}</Link></p>
+      <p className="auth-foot">{t('auth.haveAccount')} <Link href={href('/login')}>{t('auth.signIn')}</Link></p>
     </AuthCard>
   );
 }

@@ -108,6 +108,7 @@ class AccountService {
       this.db.notification.deleteMany({ where: { userId } }),
       this.db.session.deleteMany({ where: { userId } }),
       this.db.verificationToken.deleteMany({ where: { userId } }),
+      this.db.passkey.deleteMany({ where: { userId } }),
       this.db.newsletterSubscriber.deleteMany({ where: { email: user.email } }),
       this.db.user.update({
         where: { id: userId },
@@ -126,8 +127,11 @@ class AccountController {
   @Get()
   async me(@CurrentUser() u: AuthUser) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: u.id } });
-    const unread = await this.db.notification.count({ where: { userId: u.id, readAt: null } });
-    return { ...publicUser(user), permissions: u.permissions, unreadNotifications: unread };
+    const [unread, passkeys] = await Promise.all([
+      this.db.notification.count({ where: { userId: u.id, readAt: null } }),
+      this.db.passkey.count({ where: { userId: u.id } }),
+    ]);
+    return { ...publicUser(user), permissions: u.permissions, unreadNotifications: unread, passkeys };
   }
 
   @Patch()

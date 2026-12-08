@@ -45,5 +45,6 @@ export class TwoFactorCodeDto {
 }
 
 export class DisableTwoFactorDto extends TwoFactorCodeDto {
-  @ApiProperty() @IsString() @MaxLength(128) password: string;
+  /** absent pour un compte cree avec Google, Apple ou une passkey (pas de mot de passe) */
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(128) password?: string;
 }

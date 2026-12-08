@@ -5,6 +5,7 @@ import { get, post, download, errorText } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useToast } from '@/lib/toast';
+import { forgetLastLogin } from '@/lib/last-login';
 import { Icon } from '@/components/Icon';
 import { Modal } from '@/components/Modal';
 
@@ -34,7 +35,7 @@ export default function PrivacyPage() {
   const remove = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy('del');
-    try { await post('/me/delete', { password: user.hasPassword ? pw : undefined, confirm: 'DELETE' }); await logout(); toast.ok(t('acc.priv.deleted')); router.replace(href('/')); }
+    try { await post('/me/delete', { password: user.hasPassword ? pw : undefined, confirm: 'DELETE' }); await logout(); forgetLastLogin(); toast.ok(t('acc.priv.deleted')); router.replace(href('/')); }
     catch (err) { toast.error(errorText(err)); } finally { setBusy(''); }
   };
 

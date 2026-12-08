@@ -112,8 +112,14 @@ export class CheckoutService {
 
   private async place(owner: CartOwner, d: CheckoutInput, locale: string) {
     // une tentative abandonnee sur ce panier rend d'abord son stock
+    // ... sauf si ce paiement a en réalité abouti (webhook pas encore reçu) : sinon le client paierait deux fois.
     const current = await this.carts.find(owner);
-    if (current) for (const o of await this.db.order.findMany({ where: { cartId: current.id, status: 'PENDING_PAYMENT' } })) await this.orders.release(o.id, 'Nouvelle tentative de paiement');
+    if (current) {
+      for (const o of await this.db.order.findMany({ where: { cartId: current.id, status: 'PENDING_PAYMENT' }, include: { payments: true } })) {
+        if (await this.paidElsewhere(o.id, o.payments)) throw new ConflictException({ code: 'ALREADY_PAID', message: 'Votre paiement precedent vient d\'etre accepte : verifiez vos commandes avant de payer a nouveau', orderId: o.id, accessToken: o.accessToken });
+        await this.orders.release(o.id, 'Nouvelle tentative de paiement');
+      }
+    }
 
     const c = await this.compute(owner, d, locale);
     if (!c.address) throw new BadRequestException({ code: 'ADDRESS_REQUIRED', message: 'Adresse de livraison requise' });
@@ -256,17 +262,62 @@ export class CheckoutService {
     if (payment) await this.disputed('paypal', payment.providerRef);
   }
 
-  /** Remboursement fait directement chez le prestataire : on aligne la commande. */
-  async externalRefund(provider: string, providerRef: string, totalRefundedCents: number, reference: string) {
+  /**
+   * Remboursement fait directement chez le prestataire : on aligne la commande.
+   * Chaque remboursement externe est identifié par son numéro : rejouer l'événement ne compte rien deux fois,
+   * et les remboursements lancés depuis la boutique (marqués) ne sont jamais recomptés.
+   */
+  async externalRefund(provider: string, providerRef: string, refunds: { id: string; amountCents: number }[]) {
     const payment = await this.paymentByRef(provider, providerRef);
     if (!payment) return;
-    const known = await this.db.refund.aggregate({ where: { orderId: payment.orderId, NOT: { providerRef: 'gift_card' } }, _sum: { amountCents: true } });
-    const missing = totalRefundedCents - (known._sum.amountCents ?? 0);
-    if (missing <= 0) return;
-    await this.db.$transaction([
-      this.db.refund.create({ data: { orderId: payment.orderId, amountCents: missing, reason: 'Rembourse depuis le prestataire', providerRef: reference } }),
-      this.db.order.update({ where: { id: payment.orderId }, data: { refundedCents: { increment: missing } } }),
-    ]);
-    await this.orders.event(payment.orderId, 'refunded', `${(missing / 100).toFixed(2)} $ (prestataire)`);
+    for (const r of refunds) {
+      const known = await this.db.refund.findFirst({ where: { orderId: payment.orderId, providerRef: r.id } });
+      if (known || r.amountCents <= 0) continue;
+      const order = await this.db.order.findUniqueOrThrow({ where: { id: payment.orderId } });
+      const room = order.totalCents + order.giftCardCents - order.refundedCents;
+      const amount = Math.min(r.amountCents, Math.max(room, 0));
+      if (!amount) continue;
+      await this.db.$transaction([
+        this.db.refund.create({ data: { orderId: payment.orderId, amountCents: amount, reason: 'Rembourse depuis le prestataire', providerRef: r.id } }),
+        this.db.order.update({ where: { id: payment.orderId }, data: { refundedCents: { increment: amount } } }),
+      ]);
+      await this.orders.event(payment.orderId, 'refunded', `${(amount / 100).toFixed(2)} $ (prestataire)`);
+      if (amount === room) await this.db.order.updateMany({ where: { id: payment.orderId, status: { notIn: ['CANCELLED'] } }, data: { status: 'REFUNDED' } });
+    }
+  }
+
+  /** Vrai si un paiement Stripe de cette commande a abouti (ou est en cours de validation par la banque). */
+  private async paidElsewhere(orderId: string, payments: { provider: string; providerRef: string; status: string }[]) {
+    for (const p of payments) {
+      if (p.status === 'SUCCEEDED') return true;
+      if (p.provider !== 'stripe' || p.status !== 'PENDING') continue;
+      try {
+        const intent = await this.payments.stripeIntent(p.providerRef);
+        if (intent.metadata?.orderId !== orderId) continue;
+        if (intent.status === 'succeeded') { await this.orders.markPaid(orderId, { provider: 'stripe', providerRef: intent.id, amountCents: intent.amount_received, method: intent.payment_method_types?.[0] }); return true; }
+        if (intent.status === 'processing' || intent.status === 'requires_capture') return true;
+      } catch { /* Stripe injoignable : on laisse la nouvelle tentative se faire */ }
+    }
+    return false;
+  }
+
+  /**
+   * Retour de la page de paiement : on interroge Stripe directement. La commande passe « payée » même si
+   * le webhook tarde ou est mal configuré ; s'il arrive ensuite, il ne fait rien de plus (paiement déjà noté).
+   */
+  async syncStripe(orderId: string, accessToken: string) {
+    const order = await this.db.order.findFirst({ where: { id: orderId, accessToken }, include: { payments: true } });
+    if (!order) throw new NotFoundException();
+    if (order.status === 'PENDING_PAYMENT' || (order.status === 'CANCELLED' && !order.paidAt)) {
+      const payment = order.payments.find((p) => p.provider === 'stripe');
+      if (payment) {
+        const intent = await this.payments.stripeIntent(payment.providerRef).catch(() => null);
+        if (intent && intent.metadata?.orderId === order.id && intent.currency === 'usd') {
+          if (intent.status === 'succeeded') await this.orders.markPaid(order.id, { provider: 'stripe', providerRef: intent.id, amountCents: intent.amount_received, method: intent.payment_method_types?.[0] });
+          else if (intent.status === 'requires_payment_method' && intent.last_payment_error) await this.failed(order.id, 'stripe', intent.id);
+        }
+      }
+    }
+    return { status: (await this.db.order.findUniqueOrThrow({ where: { id: orderId } })).status };
   }
 }

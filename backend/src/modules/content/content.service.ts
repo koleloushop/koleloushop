@@ -59,7 +59,8 @@ export class ContentService {
       this.settings.features(), this.strings(locale), this.menus(locale), this.store.tree(locale), this.payments.available(),
     ]);
     setDefaultContentLocale(languages.find((l) => l.isDefault)?.code);
-    return { locale, settings, languages, theme: theme?.tokens ?? {}, features, strings, menus, categories, paymentProviders: providers, pushPublicKey: env().VAPID_PUBLIC_KEY ?? null };
+    return { locale, settings, languages, theme: theme?.tokens ?? {}, features, strings, menus, categories, paymentProviders: providers, pushPublicKey: env().VAPID_PUBLIC_KEY ?? null,
+      auth: { google: env().GOOGLE_CLIENT_ID || null, apple: env().APPLE_CLIENT_ID || null, passkeys: true } };
   }
 
   async banners(placement: string, locale: string) {

@@ -52,6 +52,7 @@ const P: Record<string, string> = {
   image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
   percent: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
   store: '<path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9c0 2 3 2 4 0 1 2 3 2 4 0 1 2 3 2 4 0 1 2 4 2 4 0M10 20v-6h4v6"/>',
+  fingerprint: '<path d="M6.5 18.5a10 10 0 0 0 1.5-5.5v-1a4 4 0 0 1 8 0v1.2"/><path d="M12 12v1.5a14 14 0 0 1-2 7"/><path d="M16 16.5a18 18 0 0 1-1 3.8"/><path d="M4.2 15A13 13 0 0 0 5 12v-.5a7 7 0 0 1 11.6-5.3"/><path d="M19 10.5c.2.7.3 1.4.3 2.2v.8"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
   phone: '<path d="M6 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"/>',
   pin: '<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',

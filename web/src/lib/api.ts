@@ -41,7 +41,7 @@ function messageOf(body: unknown, fallback: string): { code: string; message: st
   if (body && typeof body === 'object') {
     const b = body as { code?: string; message?: unknown };
     const m = Array.isArray(b.message) ? b.message.join(' · ') : typeof b.message === 'string' ? b.message : fallback;
-    return { code: b.code || 'ERROR', message: m, details: b.message };
+    return { code: b.code || 'ERROR', message: m, details: b };
   }
   return { code: 'ERROR', message: fallback };
 }

@@ -237,10 +237,10 @@ export class AuthService {
     return { recoveryCodes: recovery };
   }
 
-  async disableTwoFactor(userId: string, password: string, code: string) {
+  async disableTwoFactor(userId: string, password: string | undefined, code: string) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
-    if (!user.passwordHash || !(await argon2.verify(user.passwordHash, password))) throw new UnauthorizedException('Mot de passe incorrect');
-    await this.secondFactor(user, code);
+    if (user.passwordHash && !(await argon2.verify(user.passwordHash, password ?? ''))) throw new UnauthorizedException('Mot de passe incorrect');
+    if (!user.twoFactorEnabledAt || !(await this.secondFactor(user, code))) throw new UnauthorizedException({ code: 'INVALID_2FA', message: 'Code de verification incorrect' });
     await this.db.user.update({ where: { id: userId }, data: { twoFactorSecret: null, twoFactorEnabledAt: null, recoveryCodes: [] } });
     return { message: 'Double authentification desactivee' };
   }

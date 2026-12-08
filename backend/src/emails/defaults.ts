@@ -220,6 +220,43 @@ export const MESSAGE_TEMPLATES = [
   }
  },
  {
+  "event": "security.passkey_added",
+  "audience": "account",
+  "emailEnabled": true,
+  "pushEnabled": true,
+  "inAppEnabled": true,
+  "isMarketing": false,
+  "isEssential": true,
+  "variables": [
+   "name",
+   "device",
+   "date"
+  ],
+  "content": {
+   "en": {
+    "subject": "A passkey was added to your account",
+    "body": "Hello {{name}},\n\nA new passkey “{{device}}” was added on {{date}}. You can now sign in with Face ID, your fingerprint or your device code. If it was not you, remove it and change your password now.",
+    "button": "Review my passkeys",
+    "pushTitle": "A passkey was added to your account",
+    "pushBody": "{{device}}"
+   },
+   "es": {
+    "subject": "Se añadió una llave de acceso a su cuenta",
+    "body": "Hola {{name}},\n\nSe añadió una nueva llave de acceso «{{device}}» el {{date}}. Ya puede iniciar sesión con Face ID, su huella o el código de su dispositivo. Si no fue usted, elimínela y cambie su contraseña.",
+    "button": "Ver mis llaves de acceso",
+    "pushTitle": "Se añadió una llave de acceso",
+    "pushBody": "{{device}}"
+   },
+   "fr": {
+    "subject": "Une clé d’accès a été ajoutée à votre compte",
+    "body": "Bonjour {{name}},\n\nUne nouvelle clé d’accès (passkey) « {{device}} » a été ajoutée le {{date}}. Vous pouvez désormais vous connecter avec Face ID, votre empreinte ou le code de votre appareil. Si ce n'est pas vous, supprimez-la et changez votre mot de passe.",
+    "button": "Voir mes clés d’accès",
+    "pushTitle": "Une clé d’accès a été ajoutée",
+    "pushBody": "{{device}}"
+   }
+  }
+ },
+ {
   "event": "security.password_changed",
   "audience": "account",
   "emailEnabled": true,
