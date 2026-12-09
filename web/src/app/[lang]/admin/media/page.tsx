@@ -10,6 +10,7 @@ import { I18nInput } from '@/components/admin/form';
 import { autoTranslate, contentLocales } from '@/lib/content-locale';
 import { mediaThumb, type MediaItem } from '@/components/admin/MediaPicker';
 import { PhotoStudio, FramePreview, type FrameRow, type MediaFull } from '@/components/admin/PhotoStudio';
+import { InfoTip } from '@/components/admin/InfoTip';
 
 interface Folder { id: string; name: string; _count?: { media: number } }
 interface Paged { items: MediaFull[]; pages: number; total: number }
@@ -91,7 +92,7 @@ export default function MediaPage() {
       onDrop={(e) => { e.preventDefault(); setDrag(false); if (tab === 'library') void upload(e.dataTransfer.files); }}
     >
       <PageHead title={t('adm.media.title')} sub={t('adm.media.sub')} actions={tab === 'library' ? <>
-        <label className="row small"><span className="switch"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /><span /></span><span title={t('adm.media.autoHint')}>{t('adm.media.auto')}</span></label>
+        <label className="row small"><span className="switch"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /><span /></span><span title={t('adm.media.autoHint')}>{t('adm.media.auto')}</span><InfoTip topic="mediaAuto" /></label>
         <button className="btn" onClick={() => input.current?.click()} disabled={busy}>{busy ? <span className="spinner" /> : <Icon name="upload" size={18} />}{t('adm.media.upload')}</button>
         <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => void upload(e.target.files)} />
       </> : null} />

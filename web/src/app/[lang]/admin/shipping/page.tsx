@@ -47,7 +47,7 @@ function Carriers() {
     fields: [
       { key: 'name', label: t('adm.name'), required: true, placeholder: 'USPS' },
       { key: 'code', label: t('adm.code'), required: true, placeholder: 'usps', lockOnEdit: true },
-      { key: 'trackingUrl', label: t('adm.shipping.trackingUrl'), type: 'url', span2: true, hint: t('adm.shipping.trackingUrlHint'), placeholder: 'https://tools.usps.com/go/TrackConfirmAction?tLabels={number}' },
+      { key: 'trackingUrl', help: 'trackingUrl', label: t('adm.shipping.trackingUrl'), type: 'url', span2: true, hint: t('adm.shipping.trackingUrlHint'), placeholder: 'https://tools.usps.com/go/TrackConfirmAction?tLabels={number}' },
       { key: 'numberPattern', label: t('adm.shipping.pattern'), hint: t('adm.shipping.patternHint'), span2: true },
       { key: 'logoUrl', label: t('adm.image'), type: 'image' },
       { key: 'position', label: t('adm.position'), type: 'number' },
@@ -74,25 +74,25 @@ function Zones() {
 
   const zoneFields: FieldSpec[] = [
     { key: 'name', label: t('adm.name'), required: true },
-    { key: 'states', label: t('adm.shipping.statesOnly'), type: 'tags', hint: t('adm.shipping.statesHint'), placeholder: 'AK, HI…' },
+    { key: 'states', help: 'zoneStates', label: t('adm.shipping.statesOnly'), type: 'tags', hint: t('adm.shipping.statesHint'), placeholder: 'AK, HI…' },
     { key: 'position', label: t('adm.position'), type: 'number', hint: t('adm.shipping.zoneOrderHint') },
     { key: 'isActive', label: t('adm.active'), type: 'switch' },
   ];
   const rateFields: FieldSpec[] = [
     { key: 'name', label: t('adm.name'), type: 'i18n', required: true },
-    { key: 'type', label: t('adm.type'), type: 'select', options: RATE_TYPES.map((x) => ({ value: x, label: t(`adm.shipping.rateType.${x}`) })) },
+    { key: 'type', help: 'rateType', label: t('adm.type'), type: 'select', options: RATE_TYPES.map((x) => ({ value: x, label: t(`adm.shipping.rateType.${x}`) })) },
     { key: 'priceCents', label: t('adm.shipping.price'), type: 'money' },
     { key: 'perKgCents', label: t('adm.shipping.perKg'), type: 'money', when: (v) => v.type === 'WEIGHT' },
-    { key: 'freeOverCents', label: t('adm.shipping.freeOver'), type: 'money', hint: t('adm.shipping.freeOverHint') },
+    { key: 'freeOverCents', help: 'rateFree', label: t('adm.shipping.freeOver'), type: 'money', hint: t('adm.shipping.freeOverHint') },
     { key: 'minSubtotalCents', label: t('adm.shipping.minCart'), type: 'money', when: (v) => v.type === 'SUBTOTAL' },
     { key: 'maxSubtotalCents', label: t('adm.shipping.maxCart'), type: 'money', when: (v) => v.type === 'SUBTOTAL' },
     { key: 'minWeightGrams', label: t('adm.shipping.minWeight'), type: 'number', min: 0 },
     { key: 'maxWeightGrams', label: t('adm.shipping.maxWeight'), type: 'number', min: 0 },
     { key: 'minDays', label: t('adm.shipping.minDays'), type: 'number', min: 0 },
     { key: 'maxDays', label: t('adm.shipping.maxDays'), type: 'number', min: 0 },
-    { key: 'zipPrefixes', label: t('adm.shipping.zip'), type: 'tags', hint: t('adm.shipping.zipHint'), when: (v) => v.type === 'LOCAL' || v.type === 'PICKUP' },
-    { key: 'allowsFlammable', label: t('adm.shipping.flammable'), type: 'switch' },
-    { key: 'allowsLithium', label: t('adm.shipping.lithium'), type: 'switch' },
+    { key: 'zipPrefixes', help: 'zipPrefixes', label: t('adm.shipping.zip'), type: 'tags', hint: t('adm.shipping.zipHint'), when: (v) => v.type === 'LOCAL' || v.type === 'PICKUP' },
+    { key: 'allowsFlammable', help: 'hazmat', label: t('adm.shipping.flammable'), type: 'switch' },
+    { key: 'allowsLithium', help: 'hazmat', label: t('adm.shipping.lithium'), type: 'switch' },
     { key: 'position', label: t('adm.position'), type: 'number' },
     { key: 'isActive', label: t('adm.active'), type: 'switch' },
   ];

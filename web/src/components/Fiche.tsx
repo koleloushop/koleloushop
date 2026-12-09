@@ -5,6 +5,7 @@ import { useToast } from '@/lib/toast';
 import { errorText } from '@/lib/api';
 import { Icon } from './Icon';
 import { ImageField } from './admin/form';
+import { InfoTip } from './admin/InfoTip';
 import { fileUrl } from '@/lib/format';
 
 export interface FicheField {
@@ -20,6 +21,8 @@ export interface FicheField {
   render?: (v: unknown) => ReactNode;
   hint?: string;
   required?: boolean;
+  /** Sujet d'aide : ajoute l'icône « i » (lib/dict-help.ts). */
+  help?: string; half?: boolean;
 }
 
 type Values = Record<string, unknown>;
@@ -69,8 +72,8 @@ export function Fiche({ title, icon = 'user', fields, values, onSave, canEdit = 
       </div>
       <div className="fiche-body form-grid cols-2">
         {fields.map((f) => (
-          <div key={f.key} className={`fiche-item ${f.span2 ? 'span-2' : ''}`}>
-            <div className="k">{f.label}</div>
+          <div key={f.key} className={`fiche-item ${f.span2 ? 'span-2' : ''} ${['number', 'select', 'switch', 'color', 'money'].includes(f.type || '') && !f.span2 || f.half ? 'short' : ''}`}>
+            <div className="k">{f.label}{f.help && <InfoTip topic={f.help} />}</div>
             {!editing || f.readOnly ? <div className="v">{show(f)}</div> : f.type === 'select' ? (
               <select className="select" value={String(draft[f.key] ?? '')} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}>
                 {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -82,7 +85,7 @@ export function Fiche({ title, icon = 'user', fields, values, onSave, canEdit = 
             ) : f.type === 'color' ? (
               <div className="row"><input type="color" className="adm-color" value={String(draft[f.key] || '#531B24')} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value.toUpperCase() })} /><input className="input" value={String(draft[f.key] ?? '')} maxLength={9} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} /></div>
             ) : f.type === 'switch' ? (
-              <label className="switch" style={{ marginTop: 6 }}><input type="checkbox" checked={!!draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.checked })} /><span /></label>
+              <label className="switch" style={{ marginTop: 4 }}><input type="checkbox" checked={!!draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.checked })} /><span /></label>
             ) : (
               <input className="input" type={f.type || 'text'} value={String(draft[f.key] ?? '')} placeholder={f.placeholder} required={f.required}
                 onChange={(e) => setDraft({ ...draft, [f.key]: f.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value })} />

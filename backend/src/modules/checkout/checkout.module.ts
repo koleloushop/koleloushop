@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Headers, HttpCode, Module, NotFo
 import { ApiHeader, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
 import Stripe from 'stripe';
 import { AddressDto } from '../../common/address.dto';
 import { AppRequest, AuthUser, CurrentUser, Lang, OptionalAuth, Public } from '../../common/decorators';
@@ -25,8 +25,14 @@ class CheckoutDto {
 class AccessDto {
   @ApiProperty() @IsString() accessToken: string;
 }
+class FakeCardDto {
+  @ApiPropertyOptional() @IsOptional() @IsIn(['visa', 'mastercard', 'amex', 'discover', 'card']) brand?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^\d{4}$/) last4?: string;
+}
 class FakeDto extends AccessDto {
   @ApiProperty() @IsIn(['success', 'failure']) outcome: 'success' | 'failure';
+  @ApiPropertyOptional() @IsOptional() @IsIn(['declined', 'insufficient_funds', 'expired_card', 'incorrect_cvc']) reason?: string;
+  @ApiPropertyOptional() @IsOptional() @ValidateNested() @Type(() => FakeCardDto) card?: FakeCardDto;
 }
 
 const owner = (u: AuthUser | undefined, token?: string) => (u ? { userId: u.id, email: u.email } : { token });
@@ -56,9 +62,9 @@ class CheckoutController {
   @Public() @Throttle({ default: { limit: 30, ttl: 60_000 } }) @HttpCode(200) @Post(':orderId/sync')
   sync(@Param('orderId') id: string, @Body() dto: AccessDto) { return this.checkout.syncStripe(id, dto.accessToken); }
 
-  /** Developpement uniquement (FAKE_PAYMENTS=true). */
-  @Public() @HttpCode(200) @Post('fake/:orderId')
-  fake(@Param('orderId') id: string, @Body() dto: FakeDto) { return this.checkout.fakePay(id, dto.accessToken, dto.outcome); }
+  /** Paiement simulé : développement (FAKE_PAYMENTS) ou démonstration (PAYMENT_SIMULATION), jamais à côté de Stripe/PayPal en production. */
+  @Public() @Throttle({ default: { limit: 20, ttl: 60_000 } }) @HttpCode(200) @Post('fake/:orderId')
+  fake(@Param('orderId') id: string, @Body() dto: FakeDto) { return this.checkout.fakePay(id, dto.accessToken, dto.outcome, dto.card, dto.reason); }
 }
 
 @ApiTags('Webhooks')

@@ -20,8 +20,8 @@ export default function ProfilePage() {
     <div className="stack">
       <h1>{t('account.profile')}</h1>
       <Fiche title={t('acc.profile.identity')} icon="user" values={{ ...user }} onSave={save} fields={[
-        { key: 'firstName', label: t('address.firstName'), required: true },
-        { key: 'lastName', label: t('address.lastName'), required: true },
+        { key: 'firstName', label: t('address.firstName'), required: true, half: true },
+        { key: 'lastName', label: t('address.lastName'), required: true, half: true },
         { key: 'email', label: t('auth.email'), readOnly: true, span2: true },
         { key: 'phone', label: t('address.phone'), type: 'tel', span2: true },
       ]} />

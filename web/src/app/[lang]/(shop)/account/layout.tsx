@@ -16,6 +16,13 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
 
+  // Onglets défilants sur mobile : l'onglet actif est ramené au centre (sans faire défiler la page)
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>('.acc-nav .acc-link.active');
+    const nav = el?.parentElement;
+    if (el && nav && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: el.offsetLeft - (nav.clientWidth - el.clientWidth) / 2, behavior: 'smooth' });
+  }, [path, ready, user]);
+
   useEffect(() => {
     if (ready && !user) router.replace(`${href('/login')}?next=${encodeURIComponent(path)}`);
   }, [ready, user, router, href, path]);
@@ -32,6 +39,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
   ] : [
     { to: '/account', icon: 'home', label: t('acc.nav.home'), exact: true },
     { to: '/account/orders', icon: 'bag', label: t('account.orders') },
+    { to: '/account/payments', icon: 'dollar', label: t('pay.tx.title') },
     { to: '/account/returns', icon: 'return', label: t('account.returns') },
     { to: '/account/messages', icon: 'chat', label: t('account.messages') },
     { to: '/account/notifications', icon: 'bell', label: t('account.notifications'), badge: user.unreadNotifications || 0 },

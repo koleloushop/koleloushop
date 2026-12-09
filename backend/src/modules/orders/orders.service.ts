@@ -4,7 +4,7 @@ import { paged, PageQuery, paging } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../core/settings.service';
 import { LifecycleService } from './lifecycle.service';
-import { customerOrder, orderInclude } from './order.view';
+import { customerOrder, isSimulated, orderInclude } from './order.view';
 import { packingSlips, PdfStore } from './pdf';
 import { remaining } from './shipments.service';
 
@@ -18,6 +18,30 @@ export class OrdersService {
     const where: Prisma.OrderWhereInput = { userId, OR: [{ paidAt: { not: null } }, { status: 'PENDING_PAYMENT' }] };
     const [rows, total] = await Promise.all([this.db.order.findMany({ where, include: orderInclude, orderBy: { createdAt: 'desc' }, ...paging(q) }), this.db.order.count({ where })]);
     return paged(rows.map(customerOrder), total, q);
+  }
+
+  /**
+   * Historique des transactions du client : paiements (réussis, refusés, en cours) et remboursements,
+   * du plus récent au plus ancien, avec les totaux. Jamais d'identifiant chez le prestataire.
+   */
+  async transactions(userId: string) {
+    const [payments, refunds] = await Promise.all([
+      this.db.payment.findMany({ where: { order: { userId } }, include: { order: { select: { id: true, number: true, status: true } } }, orderBy: { updatedAt: 'desc' }, take: 200 }),
+      this.db.refund.findMany({ where: { order: { userId } }, include: { order: { select: { id: true, number: true, payments: { where: { status: 'SUCCEEDED' }, select: { provider: true, method: true }, take: 1 } } } }, orderBy: { createdAt: 'desc' }, take: 200 }),
+    ]);
+    const items = [
+      // une tentative restée « en cours » n'est montrée que si la commande attend encore son paiement
+      ...payments.filter((p) => p.status !== 'PENDING' || p.order.status === 'PENDING_PAYMENT').map((p) => ({
+        id: p.id, kind: 'payment' as const, orderId: p.order.id, orderNumber: p.order.number, provider: p.provider, method: p.method,
+        status: p.status, amountCents: p.amountCents, at: p.updatedAt, simulated: p.provider === 'fake',
+      })),
+      ...refunds.map((r) => ({
+        id: r.id, kind: 'refund' as const, orderId: r.order.id, orderNumber: r.order.number, provider: r.order.payments[0]?.provider ?? null, method: r.order.payments[0]?.method ?? null,
+        status: r.status === 'succeeded' ? 'SUCCEEDED' : r.status === 'failed' ? 'FAILED' : 'PENDING', amountCents: r.amountCents, at: r.createdAt, simulated: r.order.payments[0]?.provider === 'fake',
+      })),
+    ].sort((a, b) => +b.at - +a.at);
+    const ok = (k: string) => items.filter((i) => i.kind === k && i.status === 'SUCCEEDED').reduce((n, i) => n + i.amountCents, 0);
+    return { items, totals: { paidCents: ok('payment'), refundedCents: ok('refund'), count: items.length, failed: items.filter((i) => i.status === 'FAILED').length } };
   }
 
   /** Controle d'acces : un client ne voit que ses propres commandes. */
@@ -55,18 +79,18 @@ export class OrdersService {
   async list(q: PageQuery, filters: Record<string, string | undefined>) {
     const where = this.where({ ...filters, q: q.q });
     const [rows, total, counts] = await Promise.all([
-      this.db.order.findMany({ where, include: { items: true, shipments: { include: { carrier: true } } }, orderBy: { createdAt: 'desc' }, ...paging(q) }),
+      this.db.order.findMany({ where, include: { items: true, shipments: { include: { carrier: true } }, payments: { where: { provider: 'fake', status: 'SUCCEEDED' }, select: { provider: true, status: true } } }, orderBy: { createdAt: 'desc' }, ...paging(q) }),
       this.db.order.count({ where }),
       this.db.order.groupBy({ by: ['status'], _count: true }),
     ]);
-    return { ...paged(rows, total, q), counts: Object.fromEntries(counts.map((c) => [c.status, c._count])) };
+    return { ...paged(rows.map(({ payments, ...o }) => ({ ...o, simulated: isSimulated({ payments }) })), total, q), counts: Object.fromEntries(counts.map((c) => [c.status, c._count])) };
   }
 
   async detail(id: string) {
     const o = await this.lifecycle.get(id);
     const margin = o.items.every((i) => i.costCents !== null) ? o.subtotalCents - o.discountCents - o.items.reduce((n, i) => n + (i.costCents ?? 0) * i.quantity, 0) - o.shipments.reduce((n, s) => n + (s.costCents ?? 0), 0) + o.shippingCents : null;
     const previous = await this.db.order.count({ where: { email: o.email, paidAt: { not: null }, id: { not: id } } });
-    return { ...o, accessToken: undefined, toShip: remaining(o), marginCents: margin, previousOrders: previous };
+    return { ...o, accessToken: undefined, toShip: remaining(o), marginCents: margin, previousOrders: previous, simulated: isSimulated(o) };
   }
 
   async setPreparing(id: string, userId: string) {

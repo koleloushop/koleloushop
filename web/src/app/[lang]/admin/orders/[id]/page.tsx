@@ -9,6 +9,7 @@ import { useToast } from '@/lib/toast';
 import { fromCents, toCents } from '@/lib/admin';
 import { fileUrl } from '@/lib/format';
 import { Icon } from '@/components/Icon';
+import { PaymentRow } from '@/components/PaymentRow';
 import { Modal, ConfirmModal } from '@/components/Modal';
 import { AddressView } from '@/components/AddressForm';
 import { PageHead, StatusBadge } from '@/components/admin/ui';
@@ -23,6 +24,7 @@ interface Ord {
   promisedShipAt: string | null; delayNotifiedAt: string | null; delayResponse: string | null; paidAt: string | null; createdAt: string; toShip?: boolean;
   items: Item[]; shipments: (Ship & { items?: { orderItemId: string; quantity: number }[] })[]; events: { id: string; type: string; message: string; isPublic: boolean; createdAt: string }[];
   refunds: { id: string; amountCents: number; reason: string; createdAt: string }[]; returns: { id: string; status: string; reason: string }[]; previousOrders?: number;
+  simulated?: boolean; payments?: { id: string; provider: string; method: string | null; status: string; amountCents: number; updatedAt: string }[];
 }
 interface Carrier { id: string; name: string; code: string; isActive: boolean }
 
@@ -60,6 +62,7 @@ export default function AdminOrder() {
           <button className="btn btn-ghost btn-sm" onClick={() => pdf('invoice')}><Icon name="download" size={15} />{t('order.invoice')}</button>
         </>} />
 
+      {o.simulated && <div className="alert alert-danger sim-alert"><Icon name="alert" size={18} /><span><b>{t('pay.sim.adminTitle')}</b> {t('pay.sim.adminText')}</span></div>}
       {o.toShip && <div className="alert alert-warn"><Icon name="truck" size={18} /><span>{t('adm.orders.toShipHint', { date: date(o.promisedShipAt) })}</span></div>}
       {o.delayNotifiedAt && <div className="alert"><Icon name="clock" size={18} /><span>{t('adm.orders.delayInfo', { date: date(o.promisedShipAt), answer: o.delayResponse ? t(`adm.orders.delay.${o.delayResponse}`) : t('adm.orders.delay.none') })}</span></div>}
       {o.customerNote && <div className="alert alert-warn"><Icon name="chat" size={18} /><span><b>{t('adm.orders.customerNote')}</b> {o.customerNote}</span></div>}
@@ -126,6 +129,9 @@ export default function AdminOrder() {
 
         <div className="stack">
           <div className="card"><div className="card-title"><Icon name="user" size={18} />{t('adm.orders.customer')}</div>{o.userId ? <Link href={href(`/admin/customers/${o.userId}`)}><b>{o.shippingAddress.firstName} {o.shippingAddress.lastName}</b></Link> : <b>{o.shippingAddress.firstName} {o.shippingAddress.lastName} <span className="badge">{t('adm.orders.guest')}</span></b>}<div className="muted small">{o.email}</div><div className="muted small">{o.shippingAddress.phone}</div></div>
+          {!!o.payments?.length && <div className="card"><div className="card-title"><Icon name="dollar" size={18} />{t('pay.tx.title')}</div>
+            {o.payments.map((p) => <PaymentRow key={p.id} p={{ ...p, at: p.updatedAt, simulated: p.provider === 'fake' }} />)}
+          </div>}
           <div className="card"><div className="card-title"><Icon name="pin" size={18} />{t('acc.order.shipTo')}</div><AddressView a={o.shippingAddress} />{o.shippingAddress.instructions && <div className="alert" style={{ marginTop: 8 }}><Icon name="info" size={16} /><span>{o.shippingAddress.instructions}</span></div>}</div>
           <div className="card"><div className="card-title"><Icon name="dollar" size={18} />{t('acc.order.billTo')}</div><AddressView a={o.billingAddress} /></div>
           {can('orders.update') && !['CANCELLED', 'REFUNDED', 'DELIVERED'].includes(o.status) && <div className="card col">

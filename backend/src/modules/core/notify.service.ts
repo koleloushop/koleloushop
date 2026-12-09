@@ -58,10 +58,38 @@ export class NotifyService implements OnModuleInit {
     }
   }
 
-  async brand(): Promise<Brand> {
+  async brand(locale?: string): Promise<Brand> {
     const store = await this.settings.get('store');
     const tokens = asObject(asObject((await this.settings.theme())?.tokens).light);
-    return { name: store.name, logoUrl: store.logoUrl, postalAddress: store.postalAddress, primary: tokens.primary ?? '#531B24', tint: tokens.tint ?? '#F8ECEE' };
+    const web = env().WEB_URL.replace(/\/$/, '');
+    const l = locale || (await this.settings.defaultLocale());
+    return {
+      name: store.name, logoUrl: await this.emailLogo(store.logoDarkUrl), postalAddress: store.postalAddress,
+      primary: tokens.primary ?? '#531B24', tint: tokens.tint ?? '#F8ECEE', gold: '#C9A45C',
+      links: { shop: `${web}/${l}`, account: `${web}/${l}/account`, help: `${web}/${l}/faq` },
+    };
+  }
+
+  private logoCache?: { key: string; url: string; until: number };
+
+  /**
+   * Logo des e-mails, posé sur le bandeau couleur : version claire du logo (« logo foncé » des réglages).
+   * Les messageries n'affichent ni SVG ni WebP, ni une adresse privée (localhost, disque Render effacé au
+   * redéploiement) : on vérifie que l'image répond vraiment, sinon on prend celle hébergée avec le site web.
+   */
+  private async emailLogo(custom?: string | null) {
+    const fallback = `${env().WEB_URL.replace(/\/$/, '')}/brand/logo-horizontal-dark.png`;
+    const key = custom || '';
+    if (this.logoCache && this.logoCache.key === key && this.logoCache.until > Date.now()) return this.logoCache.url;
+    let url = fallback;
+    if (custom && /^https:\/\//.test(custom) && !/localhost|127\.0\.0\.1|\.svg(\?|$)|\.webp(\?|$)/i.test(custom)) {
+      try {
+        const res = await fetch(custom, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
+        if (res.ok && /^image\/(png|jpe?g|gif)/i.test(res.headers.get('content-type') ?? '')) url = custom;
+      } catch { /* injoignable : logo du site */ }
+    }
+    this.logoCache = { key, url, until: Date.now() + 30 * 60_000 };
+    return url;
   }
 
   async hasConsent(type: string, userId?: string | null, email?: string | null) {
@@ -78,10 +106,10 @@ export class NotifyService implements OnModuleInit {
     if (!template) return null;
     const content = asObject(template.content);
     const c = asObject(localized(content, locale));
-    const brand = await this.brand();
-    const all = { store: brand.name, ...vars };
+    const brand = await this.brand(locale);
+    const all = { ...vars, store: brand.name };
     const subject = fill(String(c.subject ?? ''), all);
-    const email = layout({ brand, locale, subject, body: String(c.body ?? ''), vars: all, button: c.button, url, unsubscribeUrl });
+    const email = layout({ brand, locale, subject, body: String(c.body ?? ''), vars: all, button: c.button, url, unsubscribeUrl, audience: template.audience });
     return {
       template, subject, ...email,
       pushTitle: fill(String(c.pushTitle ?? c.subject ?? ''), all),

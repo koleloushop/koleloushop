@@ -91,8 +91,8 @@ export default function SettingsPage() {
             fields={[
               { key: 'name', label: t('adm.settings.storeName'), required: true }, { key: 'legalName', label: t('adm.settings.legalName') },
               { key: 'email', label: t('adm.email'), type: 'email' }, { key: 'phone', label: t('adm.phone'), type: 'tel' },
-              { key: 'postalAddress', label: t('adm.settings.postal'), type: 'textarea', span2: true, hint: t('adm.settings.postalHint') },
-              { key: 'logoUrl', label: t('adm.settings.logo'), type: 'image' }, { key: 'logoDarkUrl', label: t('adm.settings.logoDark'), type: 'image' }, { key: 'iconUrl', label: t('adm.settings.icon'), type: 'image' },
+              { key: 'postalAddress', help: 'sPostal', label: t('adm.settings.postal'), type: 'textarea', span2: true, hint: t('adm.settings.postalHint') },
+              { key: 'logoUrl', label: t('adm.settings.logo'), type: 'image' }, { key: 'logoDarkUrl', help: 'sLogos', label: t('adm.settings.logoDark'), type: 'image' }, { key: 'iconUrl', label: t('adm.settings.icon'), type: 'image' },
               { key: 'instagram', label: 'Instagram', type: 'url' }, { key: 'facebook', label: 'Facebook', type: 'url' }, { key: 'tiktok', label: 'TikTok', type: 'url' }, { key: 'whatsapp', label: 'WhatsApp', type: 'tel' },
             ]}
             read={(v) => ({ ...v, ...((v.socials as Obj) || {}) })}
@@ -100,15 +100,15 @@ export default function SettingsPage() {
 
           <Group {...p} group="payments" title={t('adm.settings.payments')} icon="dollar"
             fields={[
-              { key: 'stripeEnabled', label: t('adm.settings.stripe'), type: 'switch' }, { key: 'stripePublishableKey', label: t('adm.settings.stripeKey'), placeholder: 'pk_live_…', hint: t('adm.settings.stripeHint') },
-              { key: 'paypalEnabled', label: t('adm.settings.paypal'), type: 'switch' }, { key: 'paypalClientId', label: t('adm.settings.paypalId'), hint: t('adm.settings.paypalHint') },
+              { key: 'stripeEnabled', label: t('adm.settings.stripe'), type: 'switch' }, { key: 'stripePublishableKey', help: 'sStripe', label: t('adm.settings.stripeKey'), placeholder: 'pk_live_…', hint: t('adm.settings.stripeHint') },
+              { key: 'paypalEnabled', label: t('adm.settings.paypal'), type: 'switch' }, { key: 'paypalClientId', help: 'sPaypal', label: t('adm.settings.paypalId'), hint: t('adm.settings.paypalHint') },
             ]} read={(v) => v} write={(f) => ({ stripeEnabled: !!f.stripeEnabled, stripePublishableKey: str(f.stripePublishableKey).trim(), paypalEnabled: !!f.paypalEnabled, paypalClientId: str(f.paypalClientId).trim() })} />
 
           <Group {...p} group="shipping" title={t('adm.settings.shipping')} icon="truck"
             fields={[
-              { key: 'handlingDays', label: t('adm.settings.handling'), type: 'number', hint: t('adm.settings.handlingHint') }, { key: 'freeShippingBar', label: t('adm.settings.freeBar'), type: 'number', hint: t('adm.settings.freeBarHint') },
-              { key: 'originState', label: t('adm.settings.origin'), hint: t('adm.settings.originHint') },
-              { key: 'vacOn', label: t('adm.settings.vacation'), type: 'switch', hint: t('adm.settings.vacationHint') }, { key: 'vacUntil', label: t('adm.settings.vacUntil'), type: 'text', placeholder: 'YYYY-MM-DD' }, { key: 'vacExtra', label: t('adm.settings.vacExtra'), type: 'number' },
+              { key: 'handlingDays', help: 'pHandling', label: t('adm.settings.handling'), type: 'number', hint: t('adm.settings.handlingHint') }, { key: 'freeShippingBar', help: 'sFreeBar', label: t('adm.settings.freeBar'), type: 'number', hint: t('adm.settings.freeBarHint') },
+              { key: 'originState', help: 'sOrigin', label: t('adm.settings.origin'), hint: t('adm.settings.originHint') },
+              { key: 'vacOn', help: 'sVacation', label: t('adm.settings.vacation'), type: 'switch', hint: t('adm.settings.vacationHint') }, { key: 'vacUntil', label: t('adm.settings.vacUntil'), type: 'text', placeholder: 'YYYY-MM-DD' }, { key: 'vacExtra', label: t('adm.settings.vacExtra'), type: 'number' },
               { key: 'vacMsg', label: t('adm.settings.vacMsg'), type: 'text' as const, span2: true, hint: t('adm.i18n.autoHint') },
             ]}
             read={(v) => { const vac = (v.vacation as Obj) || {}; const msg = (vac.message as Obj) || {}; return { handlingDays: v.handlingDays, freeShippingBar: dollars(v.freeShippingBarCents), originState: v.originState, vacOn: vac.enabled, vacUntil: vac.until ? str(vac.until).slice(0, 10) : '', vacExtra: vac.extraDays, vacMsg: str(msg[mainLang]) }; }}
@@ -121,14 +121,14 @@ export default function SettingsPage() {
 
           <Group {...p} group="checkout" title={t('adm.settings.checkout')} icon="bag"
             fields={[
-              { key: 'guestEnabled', label: t('adm.settings.guest'), type: 'switch', hint: t('adm.settings.guestHint') }, { key: 'requireVerifiedEmail', label: t('adm.settings.verifyEmail'), type: 'switch' },
-              { key: 'reservationMinutes', label: t('adm.settings.reservation'), type: 'number', hint: t('adm.settings.reservationHint') }, { key: 'minOrder', label: t('adm.settings.minOrder'), type: 'number' },
+              { key: 'guestEnabled', help: 'sGuest', label: t('adm.settings.guest'), type: 'switch', hint: t('adm.settings.guestHint') }, { key: 'requireVerifiedEmail', label: t('adm.settings.verifyEmail'), type: 'switch' },
+              { key: 'reservationMinutes', help: 'sReservation', label: t('adm.settings.reservation'), type: 'number', hint: t('adm.settings.reservationHint') }, { key: 'minOrder', help: 'sMinOrder', label: t('adm.settings.minOrder'), type: 'number' },
             ]} read={(v) => ({ ...v, minOrder: dollars(v.minOrderCents) })}
             write={(f) => ({ guestEnabled: !!f.guestEnabled, requireVerifiedEmail: !!f.requireVerifiedEmail, reservationMinutes: Number(f.reservationMinutes || 30), minOrderCents: cents(f.minOrder) })} />
 
           <Group {...p} group="returns" title={t('adm.settings.returns')} icon="return"
             fields={[
-              { key: 'windowDays', label: t('adm.settings.window'), type: 'number' }, { key: 'allowOpenedCosmetics', label: t('adm.settings.opened'), type: 'switch', hint: t('adm.settings.openedHint') },
+              { key: 'windowDays', help: 'sReturns', label: t('adm.settings.window'), type: 'number' }, { key: 'allowOpenedCosmetics', label: t('adm.settings.opened'), type: 'switch', hint: t('adm.settings.openedHint') },
               { key: 'address', label: t('adm.settings.returnAddress'), type: 'textarea', span2: true, hint: t('adm.settings.returnAddressHint') },
             ]} read={(v) => v} write={(f) => ({ windowDays: Number(f.windowDays || 0), allowOpenedCosmetics: !!f.allowOpenedCosmetics, address: str(f.address) })} />
         </div>
@@ -136,7 +136,7 @@ export default function SettingsPage() {
         <div className="stack">
           <Group {...p} group="notifications" title={t('adm.settings.notifications')} icon="bell"
             fields={[
-              { key: 'adminEmailsText', label: t('adm.settings.adminEmails'), type: 'textarea', span2: true, hint: t('adm.settings.adminEmailsHint') },
+              { key: 'adminEmailsText', help: 'sAdminEmails', label: t('adm.settings.adminEmails'), type: 'textarea', span2: true, hint: t('adm.settings.adminEmailsHint') },
               { key: 'dailySummaryHour', label: t('adm.settings.summaryHour'), type: 'number' }, { key: 'abandonedCartHours', label: t('adm.settings.abandoned'), type: 'number' }, { key: 'unshippedAlertHours', label: t('adm.settings.unshipped'), type: 'number' },
             ]} read={(v) => ({ ...v, adminEmailsText: ((v.adminEmails as string[]) || []).join(', ') })}
             write={(f) => ({ adminEmails: str(f.adminEmailsText).split(/[,;\s]+/).filter(Boolean), dailySummaryHour: Math.min(23, Number(f.dailySummaryHour || 0)), abandonedCartHours: Number(f.abandonedCartHours || 0), unshippedAlertHours: Number(f.unshippedAlertHours || 0) })} />
@@ -144,15 +144,15 @@ export default function SettingsPage() {
           <Group {...p} group="inventory" title={t('adm.settings.clearance')} icon="percent"
             fields={[
               { key: 'clearanceEnabled', label: t('adm.settings.clearanceOn'), type: 'switch' },
-              { key: 'rulesText', label: t('adm.settings.clearanceRules'), type: 'textarea', span2: true, hint: t('adm.settings.clearanceHint'), placeholder: '90:40\n30:60' },
+              { key: 'rulesText', help: 'sClearance', label: t('adm.settings.clearanceRules'), type: 'textarea', span2: true, hint: t('adm.settings.clearanceHint'), placeholder: '90:40\n30:60' },
             ]} read={(v) => ({ clearanceEnabled: v.clearanceEnabled, rulesText: ((v.clearanceRules as { pct: number; days: number }[]) || []).map((r) => `${r.days}:${r.pct}`).join('\n') })}
             write={(f) => ({ clearanceEnabled: !!f.clearanceEnabled, clearanceRules: str(f.rulesText).split(/\n+/).map((l) => l.trim().split(':').map(Number)).filter((a) => a.length === 2 && a.every((n) => Number.isFinite(n) && n > 0)).map(([days, pct]) => ({ days, pct: Math.min(90, pct) })) })} />
 
           <Group {...p} group="dashboard" title={t('adm.settings.goal')} icon="chart" fields={[{ key: 'goal', label: t('adm.settings.monthlyGoal'), type: 'number', hint: t('adm.settings.goalHint') }]}
             read={(v) => ({ goal: dollars(v.monthlyGoalCents) })} write={(f) => ({ monthlyGoalCents: cents(f.goal) })} />
-          <Group {...p} group="loyalty" title={t('adm.settings.loyalty')} icon="gift" fields={[{ key: 'pointsPerDollar', label: t('adm.settings.ppd'), type: 'number', hint: t('adm.settings.ppdHint') }]}
+          <Group {...p} group="loyalty" title={t('adm.settings.loyalty')} icon="gift" fields={[{ key: 'pointsPerDollar', help: 'sLoyalty', label: t('adm.settings.ppd'), type: 'number', hint: t('adm.settings.ppdHint') }]}
             read={(v) => v} write={(f) => ({ pointsPerDollar: Number(f.pointsPerDollar || 0) })} />
-          <Group {...p} group="media" title={t('adm.settings.mediaGroup')} icon="image" fields={[{ key: 'watermarkText', label: t('adm.settings.watermark'), hint: t('adm.settings.watermarkHint') }]}
+          <Group {...p} group="media" title={t('adm.settings.mediaGroup')} icon="image" fields={[{ key: 'watermarkText', help: 'sWatermark', label: t('adm.settings.watermark'), hint: t('adm.settings.watermarkHint') }]}
             read={(v) => v} write={(f) => ({ watermarkText: str(f.watermarkText).slice(0, 40) })} />
 
           <div className="card" style={{ padding: 16 }}>

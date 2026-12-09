@@ -51,8 +51,8 @@ function Campaigns() {
     ],
     fields: [
       { key: 'name', label: t('adm.name'), required: true },
-      { key: 'channels', label: t('adm.campaigns.channels'), type: 'multi', options: [{ value: 'email', label: t('adm.campaigns.ch.email') }, { value: 'push', label: t('adm.campaigns.ch.push') }] },
-      { key: 'groupId', label: t('adm.campaigns.audience'), type: 'select', options: [{ value: '', label: t('adm.campaigns.everyone') }, ...groups.map((g) => ({ value: g.id, label: g.name }))] },
+      { key: 'channels', help: 'campChannels', label: t('adm.campaigns.channels'), type: 'multi', options: [{ value: 'email', label: t('adm.campaigns.ch.email') }, { value: 'push', label: t('adm.campaigns.ch.push') }] },
+      { key: 'groupId', help: 'campAudience', label: t('adm.campaigns.audience'), type: 'select', options: [{ value: '', label: t('adm.campaigns.everyone') }, ...groups.map((g) => ({ value: g.id, label: g.name }))] },
       { key: 'title', label: t('adm.campaigns.titleField'), type: 'i18n', required: true },
       { key: 'message', label: t('adm.campaigns.message'), type: 'i18n-area', required: true },
       { key: 'button', label: t('adm.campaigns.button'), type: 'i18n' },

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { slugify } from '../common/i18n';
 import { json } from '../common/json';
 import { MESSAGE_TEMPLATES } from '../emails/defaults';
+import { isUntouchedDefault, templateHash, TemplateText } from '../emails/legacy';
 import { hashPassword } from '../modules/auth/auth.service';
 import { PERMISSION_LIST, ROLE_DEFAULTS } from '../modules/auth/permissions';
 import { FEATURE_DEFAULTS, SETTING_DEFAULTS } from '../modules/core/settings.defaults';
@@ -60,10 +61,30 @@ export async function seed(app: INestApplicationContext, log: (m: string) => voi
   for (const f of FEATURE_DEFAULTS) await db.featureFlag.upsert({ where: { key: f.key }, create: f, update: { label: f.label, version: f.version } });
   if (!(await db.theme.count())) await db.theme.create({ data: { name: 'Bordeaux', tokens: json(THEME), isPublished: true, publishedAt: new Date() } });
 
+  // Modeles d'e-mails : creation au premier demarrage, puis mise a niveau des textes
+  // encore identiques aux anciens textes par defaut (les modeles personnalises restent intacts).
+  let upgraded = 0;
   for (const t of MESSAGE_TEMPLATES) {
     const { content, ...rest } = t;
-    await db.messageTemplate.upsert({ where: { event: t.event }, create: { ...rest, content: json(content) }, update: { variables: t.variables } });
+    const existing = await db.messageTemplate.findUnique({ where: { event: t.event }, select: { content: true } });
+    if (!existing) {
+      await db.messageTemplate.create({ data: { ...rest, content: json(content) } });
+      continue;
+    }
+    const current = (existing.content ?? {}) as Record<string, Record<string, unknown>>;
+    const next: Record<string, unknown> = { ...current };
+    let changed = false;
+    for (const [locale, fresh] of Object.entries(content) as [string, Record<string, unknown>][]) {
+      const old = current[locale] as (TemplateText & { pushTitle?: string; pushBody?: string }) | undefined;
+      if (isUntouchedDefault(old) && templateHash(old) !== templateHash(fresh as TemplateText)) {
+        next[locale] = { ...(old ?? {}), subject: fresh.subject, body: fresh.body, button: fresh.button, pushTitle: old?.pushTitle || fresh.pushTitle, pushBody: old?.pushBody || fresh.pushBody };
+        changed = true;
+        upgraded++;
+      }
+    }
+    await db.messageTemplate.update({ where: { event: t.event }, data: { variables: t.variables, ...(changed ? { content: json(next) } : {}) } });
   }
+  if (upgraded) log(`E-mails : ${upgraded} texte(s) par defaut mis a niveau.`);
 
   const known = new Set((await db.uiString.findMany({ select: { key: true, locale: true } })).map((x) => `${x.key}:${x.locale}`));
   const strings = UI_STRINGS.flatMap(([key, fr, en, es]) => Object.entries({ fr, en, es }).map(([locale, value]) => ({ key, locale, value }))).filter((s) => !known.has(`${s.key}:${s.locale}`));

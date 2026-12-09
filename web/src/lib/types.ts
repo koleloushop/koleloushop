@@ -166,5 +166,12 @@ export interface CustomerOrder {
   items: OrderItem[]; timeline: TimelineStep[]; shipments: CustomerShipment[];
   history: { type: string; message: string; at: string }[]; refunds: { amountCents: number; at: string }[];
   returns: { id: Id; status: string; reason: string; createdAt: string; returnAddress: Address | null }[];
+  /** transactions de la commande (sans identifiant chez le prestataire) */
+  payments?: Payment[];
+  /** payée en simulation (démonstration) */
+  simulated?: boolean;
 }
+export interface Payment { id: Id; provider: string; method: string | null; status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'DISPUTED' | string; amountCents: number; at: string; simulated?: boolean }
+export interface Transaction extends Payment { kind: 'payment' | 'refund'; orderId: Id; orderNumber: string }
+export interface Transactions { items: Transaction[]; totals: { paidCents: number; refundedCents: number; count: number; failed: number } }
 export interface TrackResult { number: string; status: string; timeline: TimelineStep[]; shipments: CustomerShipment[]; promisedShipAt: string | null }

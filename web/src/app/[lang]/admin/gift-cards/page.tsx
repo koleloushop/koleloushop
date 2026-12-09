@@ -16,7 +16,7 @@ export default function GiftCardsPage() {
       { key: 'active', label: t('adm.status'), render: (r) => <ActiveBadge on={r.isActive} yes={t('adm.active')} no={t('adm.inactive')} /> },
     ],
     fields: [
-      { key: 'amountCents', label: t('adm.amount'), type: 'money', required: true, hint: t('adm.gift.amountHint') },
+      { key: 'amountCents', help: 'giftCard', label: t('adm.amount'), type: 'money', required: true, hint: t('adm.gift.amountHint') },
       { key: 'recipient', label: t('adm.gift.recipient'), type: 'email', hint: t('adm.gift.recipientHint') },
       { key: 'expiresAt', label: t('adm.gift.expires'), type: 'date' },
       { key: 'locale', label: t('adm.language'), type: 'select', options: languages.filter((l) => l.isActive).map((l) => ({ value: l.code, label: l.name })) },

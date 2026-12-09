@@ -47,13 +47,13 @@ function Members() {
   useEffect(() => { load(); get<{ roles: Role[] }>('/admin/team/roles').then((r) => setRoles(r.roles)).catch(() => undefined); }, [load]);
   const roleOpts = roles.map((r) => ({ value: r.key, label: r.name }));
   const inviteFields: FieldSpec[] = [
-    { key: 'firstName', label: t('auth.firstName'), required: true }, { key: 'lastName', label: t('auth.lastName'), required: true },
+    { key: 'firstName', label: t('auth.firstName'), required: true, half: true }, { key: 'lastName', label: t('auth.lastName'), required: true, half: true },
     { key: 'email', label: t('adm.email'), type: 'email', required: true, span2: true, hint: t('adm.team.inviteHint') },
-    { key: 'roles', label: t('adm.team.roles'), type: 'multi', options: roleOpts },
+    { key: 'roles', help: 'roles', label: t('adm.team.roles'), type: 'multi', options: roleOpts },
   ];
   const editFields: FieldSpec[] = [
     { key: 'status', label: t('adm.status'), type: 'select', options: ['ACTIVE', 'BLOCKED'].map((s) => ({ value: s, label: t(`adm.customers.st.${s}`) })) },
-    { key: 'roles', label: t('adm.team.roles'), type: 'multi', options: roleOpts },
+    { key: 'roles', help: 'roles', label: t('adm.team.roles'), type: 'multi', options: roleOpts },
   ];
   return (
     <div className="stack">

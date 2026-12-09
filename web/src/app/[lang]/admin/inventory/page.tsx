@@ -47,13 +47,13 @@ function Stock() {
   const openMoves = async (r: Row) => { try { setMoves({ row: r, list: await get<Move[]>(`/admin/inventory/variants/${r.variantId}/movements`) }); } catch (e) { toast.error(errorText(e)); } };
 
   const adjFields: FieldSpec[] = [
-    { key: 'delta', label: t('adm.inventory.delta'), type: 'number', required: true, hint: t('adm.inventory.deltaHint') },
+    { key: 'delta', help: 'stockDelta', label: t('adm.inventory.delta'), type: 'number', required: true, hint: t('adm.inventory.deltaHint') },
     { key: 'reason', label: t('adm.reason'), type: 'select', options: ['restock', 'damaged', 'lost', 'return', 'correction', 'sample'].map((x) => ({ value: x, label: t(`adm.inventory.reason.${x}`) })) },
   ];
   const lotFields: FieldSpec[] = [
     { key: 'code', label: t('adm.inventory.lotCode'), required: true },
     { key: 'quantity', label: t('adm.inventory.qty'), type: 'number', required: true, min: 1 },
-    { key: 'expiresAt', label: t('adm.inventory.expiresAt'), type: 'date', hint: t('adm.inventory.expiresHint') },
+    { key: 'expiresAt', help: 'lots', label: t('adm.inventory.expiresAt'), type: 'date', hint: t('adm.inventory.expiresHint') },
     { key: 'supplierId', label: t('adm.suppliers.title'), type: 'select', options: [{ value: '', label: '—' }, ...suppliers.map((s) => ({ value: s.id, label: s.name }))] },
     { key: 'unitCostCents', label: t('adm.inventory.unitCost'), type: 'money' },
   ];

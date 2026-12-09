@@ -20,9 +20,9 @@ export default function CollectionsPage() {
     fields: [
       { key: 'name', label: t('adm.name'), type: 'i18n', required: true },
       { key: 'description', label: t('adm.description'), type: 'i18n-area' },
-      { key: 'type', label: t('adm.type'), type: 'select', options: [{ value: 'MANUAL', label: t('adm.collections.type.MANUAL') }, { value: 'AUTOMATIC', label: t('adm.collections.type.AUTOMATIC') }] },
+      { key: 'type', help: 'collType', label: t('adm.type'), type: 'select', options: [{ value: 'MANUAL', label: t('adm.collections.type.MANUAL') }, { value: 'AUTOMATIC', label: t('adm.collections.type.AUTOMATIC') }] },
       { key: 'productIds', label: t('adm.products.title'), type: 'products', when: (v) => v.type === 'MANUAL' },
-      { key: 'rNewer', label: t('adm.collections.rule.newer'), type: 'number', min: 0, hint: t('adm.collections.rule.newerHint'), when: (v) => v.type === 'AUTOMATIC' },
+      { key: 'rNewer', help: 'collRules', label: t('adm.collections.rule.newer'), type: 'number', min: 0, hint: t('adm.collections.rule.newerHint'), when: (v) => v.type === 'AUTOMATIC' },
       { key: 'rUnder', label: t('adm.collections.rule.under'), type: 'money', when: (v) => v.type === 'AUTOMATIC' },
       { key: 'rSale', label: t('adm.collections.rule.sale'), type: 'switch', when: (v) => v.type === 'AUTOMATIC' },
       { key: 'rFeatured', label: t('adm.collections.rule.featured'), type: 'switch', when: (v) => v.type === 'AUTOMATIC' },

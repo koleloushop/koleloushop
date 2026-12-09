@@ -60,7 +60,7 @@ export class MediaController {
   upload(@UploadedFile() file: Express.Multer.File, @CurrentUser() u: AuthUser, @Query('folderId') folderId?: string, @Query('auto') auto?: string) {
     // ?auto=1 : detourage, fond blanc, ombre douce, lumiere et cadrage carre en une seule etape
     const recipe: RecipeDto | undefined = auto ? { removeBackground: true, background: { type: 'white' }, adjust: { auto: true }, shadow: true, aspect: '1:1', padding: 9 } : undefined;
-    return this.media.upload(file, u.id, { folderId, recipe });
+    return this.media.upload(file, u.id, { folderId, recipe, background: true });
   }
 
   @Can('media.manage') @Post('process')

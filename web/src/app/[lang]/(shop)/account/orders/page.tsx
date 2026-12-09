@@ -33,8 +33,14 @@ export default function OrdersPage() {
         <Link key={o.id} href={href(`/account/orders/${o.id}`)} className="card lift rise order-card" style={{ animationDelay: `${i * 40}ms` }}>
           <div className="spread">
             <div><b>{t('checkout.orderNumber', { number: o.number })}</b><div className="muted xs">{date(o.createdAt)}</div></div>
-            <span className={`badge ${TONE[o.status] || 'badge-primary'}`}>{t(`order.status.${o.status}`)}</span>
+            <span className="row" style={{ gap: 6 }}>{o.simulated && <span className="badge badge-sim">{t('pay.sim.badge')}</span>}<span className={`badge ${TONE[o.status] || 'badge-primary'}`}>{t(`order.status.${o.status}`)}</span></span>
           </div>
+          {!['CANCELLED', 'REFUNDED', 'PENDING_PAYMENT'].includes(o.status) && o.timeline?.length > 0 && (
+            <div className="ord-prog" aria-label={t(`order.status.${o.status}`)}>
+              {o.timeline.map((s, k) => <span key={s.step} className={`ord-dot ${s.done ? 'done' : ''} ${s.done && !o.timeline[k + 1]?.done ? 'now' : ''}`} title={t(`track.step.${s.step}`)} />)}
+            </div>
+          )}
+          {o.shipments[0] && <div className="ord-track xs"><Icon name="truck" size={13} />{o.shipments[0].carrier.name} · <b>{o.shipments[0].trackingNumber}</b></div>}
           <div className="spread" style={{ marginTop: 12 }}>
             <div className="order-thumbs">
               {o.items.slice(0, 4).map((it) => (

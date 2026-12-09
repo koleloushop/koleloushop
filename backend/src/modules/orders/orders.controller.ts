@@ -114,6 +114,15 @@ export class MyOrdersController {
   }
 }
 
+@ApiTags('Mon compte - Transactions')
+@ApiBearerAuth()
+@Controller('me/transactions')
+export class MyTransactionsController {
+  constructor(private readonly orders: OrdersService) {}
+
+  @Get() list(@CurrentUser() u: AuthUser) { return this.orders.transactions(u.id); }
+}
+
 @ApiTags('Boutique - Suivi sans compte')
 @Controller('orders')
 export class GuestOrdersController {

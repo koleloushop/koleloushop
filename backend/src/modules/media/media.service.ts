@@ -40,7 +40,7 @@ export class MediaService implements OnModuleInit {
     return { kind: 'image', ...type };
   }
 
-  async upload(file: Express.Multer.File | undefined, userId: string, options: { folderId?: string; recipe?: RecipeDto } = {}) {
+  async upload(file: Express.Multer.File | undefined, userId: string, options: { folderId?: string; recipe?: RecipeDto; background?: boolean } = {}) {
     const type = await this.sniff(file);
     const id = `m${Date.now().toString(36)}${randomBytes(6).toString('hex')}`;
     const originalKey = `private/originals/${id}.${type.ext}`;
@@ -55,7 +55,13 @@ export class MediaService implements OnModuleInit {
         width: asObject(quality).width ?? 0, height: asObject(quality).height ?? 0,
       },
     });
-    if (!document) await this.queue.add('media.process', { mediaId: id });
+    // Traitement (detourage + 8 declinaisons) en tache de fond : la reponse part tout de suite,
+    // la mediatheque affiche un sablier puis la photo des qu'elle est prete.
+    if (!document) {
+      const job = this.queue.add('media.process', { mediaId: id });
+      if (options.background) void job.catch(() => undefined);
+      else await job;
+    }
     return this.get(id);
   }
 

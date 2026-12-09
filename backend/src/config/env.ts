@@ -65,6 +65,10 @@ const schema = z
     PAYPAL_ENV: z.enum(['sandbox', 'live']).default('sandbox'),
     /// Paiement factice pour le developpement et les tests uniquement
     FAKE_PAYMENTS: bool,
+    /// Paiement SIMULÉ (démonstration avant l'ouverture de Stripe / PayPal) — aucune somme n'est encaissée.
+    /// false : désactivé · team : réservé à l'équipe (comptes admin) · true : tout le monde (phase de démo).
+    /// Il disparaît tout seul dès qu'un vrai moyen de paiement (Stripe ou PayPal) est actif.
+    PAYMENT_SIMULATION: z.enum(['true', 'false', 'team', '1', '0', '']).optional().transform((v) => (v === 'true' || v === '1' ? 'all' : v === 'team' ? 'team' : 'off') as 'off' | 'team' | 'all'),
     GOOGLE_CLIENT_ID: z.string().optional(),
     APPLE_CLIENT_ID: z.string().optional(),
     /// Passkeys : domaine des cles (par defaut celui de WEB_URL) et origines supplementaires separees par des virgules
@@ -133,6 +137,7 @@ export function productionWarnings(e: Env = env()): string[] {
   if (e.STORAGE_DRIVER === 'local') out.push('STORAGE_DRIVER=local : les photos sont perdues a chaque redeploiement sans disque persistant (preferez s3 / Cloudflare R2).');
   if (e.STRIPE_SECRET_KEY?.includes('_test_')) out.push('Stripe en mode TEST : aucun vrai paiement ne sera encaisse.');
   if (e.PAYPAL_CLIENT_ID && e.PAYPAL_ENV !== 'live') out.push('PayPal en mode sandbox.');
+  if (e.PAYMENT_SIMULATION === 'all') out.push('PAYMENT_SIMULATION=true : tout visiteur peut « payer » en simulation tant que Stripe/PayPal ne sont pas actifs (commandes marquées SIMULATION, à ne pas expédier).');
   if (!e.ADMIN_2FA_REQUIRED) out.push('ADMIN_2FA_REQUIRED=false : la double authentification de l\'equipe est conseillee.');
   if (!e.TURNSTILE_SECRET) out.push('TURNSTILE_SECRET absent : pas de captcha sur les formulaires publics.');
   if (/localhost/.test(e.WEB_URL + e.API_URL)) out.push('WEB_URL / API_URL pointent encore vers localhost (liens des e-mails faux).');

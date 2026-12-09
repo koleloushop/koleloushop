@@ -41,7 +41,7 @@ function Languages() {
     { key: 'name', label: t('adm.name'), required: true, placeholder: 'Français' },
     { key: 'position', label: t('adm.position'), type: 'number' },
     { key: 'isActive', label: t('adm.active'), type: 'switch' },
-    { key: 'isDefault', label: t('adm.lang.default'), type: 'switch' },
+    { key: 'isDefault', help: 'langDefault', label: t('adm.lang.default'), type: 'switch' },
   ];
   return (
     <div className="stack">

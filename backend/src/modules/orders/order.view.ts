@@ -30,6 +30,14 @@ export const shipmentView = (s: FullOrder['shipments'][number]) => ({
   events: s.events.map((e) => ({ status: e.status, message: e.message, location: e.location, occurredAt: e.occurredAt })),
 });
 
+/** Une transaction telle que le client la voit : jamais l'identifiant chez le prestataire. */
+export const paymentView = (p: FullOrder['payments'][number]) => ({
+  id: p.id, provider: p.provider, method: p.method, status: p.status, amountCents: p.amountCents, at: p.updatedAt, simulated: p.provider === 'fake',
+});
+
+/** Paiement simulé (démonstration) : la commande ne doit pas être expédiée. */
+export const isSimulated = (o: { payments: { provider: string; status: string }[] }) => o.payments.some((p) => p.provider === 'fake' && p.status === 'SUCCEEDED');
+
 /** Vue client : jamais de couts, de notes internes ni d'identifiants de paiement. */
 export function customerOrder(o: FullOrder) {
   return {
@@ -43,6 +51,8 @@ export function customerOrder(o: FullOrder) {
     shipments: o.shipments.map(shipmentView),
     history: o.events.filter((e) => e.isPublic).map((e) => ({ type: e.type, message: e.message, at: e.createdAt })),
     refunds: o.refunds.map((r) => ({ amountCents: r.amountCents, at: r.createdAt })),
+    payments: o.payments.filter((p) => p.status !== 'PENDING' || o.status === 'PENDING_PAYMENT').map(paymentView),
+    simulated: isSimulated(o),
     returns: o.returns.map((r) => ({ id: r.id, status: r.status, reason: r.reason, createdAt: r.createdAt, returnAddress: r.status === 'APPROVED' ? r.returnAddress : null })),
   };
 }

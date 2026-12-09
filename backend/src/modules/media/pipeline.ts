@@ -187,7 +187,7 @@ export async function derivatives(master: Buffer, sizes: number[]) {
   for (const w of widths)
     for (const format of ['webp', 'avif'] as const) {
       const s = sharp(master).resize({ width: w });
-      const { data, info } = await (format === 'webp' ? s.webp({ quality: 82 }) : s.avif({ quality: 55, effort: 3 })).toBuffer({ resolveWithObject: true });
+      const { data, info } = await (format === 'webp' ? s.webp({ quality: 82 }) : s.avif({ quality: 50, effort: 1 })).toBuffer({ resolveWithObject: true });
       out.push({ format, width: info.width, height: info.height, data });
     }
   return out;

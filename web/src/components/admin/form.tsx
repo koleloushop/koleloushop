@@ -5,19 +5,25 @@ import { fromCents, toCents } from '@/lib/admin';
 import { Icon } from '../Icon';
 import { MediaPicker, mediaThumb } from './MediaPicker';
 import { EntityPicker } from './Pickers';
+import { Dropdown } from './Dropdown';
+import { Lbl } from './InfoTip';
 import { fileUrl } from '@/lib/format';
 import { autoTranslate, contentLocales, type I18nMap } from '@/lib/content-locale';
 
 export type FieldType = 'text' | 'email' | 'url' | 'number' | 'money' | 'select' | 'switch' | 'textarea' | 'date' | 'datetime' | 'color' | 'tags' | 'i18n' | 'i18n-area' | 'multi' | 'image' | 'products' | 'variants';
 export interface FieldSpec {
   key: string; label: string; type?: FieldType; options?: { value: string; label: string }[];
-  required?: boolean; hint?: string; span2?: boolean; step?: number; min?: number; placeholder?: string;
+  required?: boolean; hint?: string; /** Sujet d'aide : ajoute l'icône « i » (voir lib/dict-help.ts). */ help?: string; span2?: boolean; /** Se range par deux avec le champ voisin (prénom/nom, ville/code postal…). */ half?: boolean; step?: number; min?: number; placeholder?: string;
   /** Champ visible seulement si la condition est vraie. */
   when?: (v: Values) => boolean;
   /** Bloqué en modification (ex. code unique). */
   lockOnEdit?: boolean;
 }
 export type Values = Record<string, unknown>;
+/** Aide ajoutée d'office à ces champs, partout où ils existent. */
+const HELP_BY_KEY: Record<string, string> = { position: 'position', startsAt: 'schedule', endsAt: 'schedule' };
+/** Champs courts : rangés par deux, même sur mobile. */
+const SHORT = ['number', 'money', 'date', 'datetime', 'select', 'switch', 'color'];
 
 const isoLocal = (v: unknown) => { if (!v) return ''; const d = new Date(String(v)); if (isNaN(+d)) return ''; return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
@@ -82,15 +88,22 @@ export function FormFields({ fields, values, onChange, editing }: { fields: Fiel
           case 'products': case 'variants': input = <EntityPicker mode={f.type} value={(values[f.key] as string[]) || []} onChange={(x) => set(f.key, x)} />; break;
           case 'image': input = <ImageField value={String(values[f.key] ?? '')} onChange={(x) => set(f.key, x)} />; break;
           case 'tags': input = <TagsInput value={(values[f.key] as string[]) || []} onChange={(x) => set(f.key, x)} placeholder={f.placeholder} />; break;
-          case 'multi': input = <div className="chips" style={{ flexWrap: 'wrap', overflow: 'visible' }}>{f.options?.map((o) => { const on = ((values[f.key] as string[]) || []).includes(o.value); return <button type="button" key={o.value} className={`chip ${on ? 'active' : ''}`} onClick={() => set(f.key, on ? (values[f.key] as string[]).filter((x) => x !== o.value) : [...((values[f.key] as string[]) || []), o.value])}>{o.label}</button>; })}</div>; break;
+          case 'multi': {
+            const cur = (values[f.key] as string[]) || [];
+            // Peu de choix : pastilles ; sinon liste déroulante (recherche, choix multiple).
+            input = (f.options?.length ?? 0) <= 4
+              ? <div className="chips" style={{ flexWrap: 'wrap', overflow: 'visible', padding: 0 }}>{f.options?.map((o) => { const on = cur.includes(o.value); return <button type="button" key={o.value} className={`chip ${on ? 'active' : ''}`} onClick={() => set(f.key, on ? cur.filter((x) => x !== o.value) : [...cur, o.value])}>{o.label}</button>; })}</div>
+              : <Dropdown multiple options={f.options || []} value={cur} onChange={(x) => set(f.key, x)} placeholder={f.placeholder || f.label} title={f.label} />;
+            break;
+          }
           case 'i18n': case 'i18n-area': input = <I18nInput value={(values[f.key] || {}) as I18nMap} onChange={(x) => set(f.key, x)} area={f.type === 'i18n-area'} required={f.required} placeholder={f.placeholder} />; break;
           default: input = <input className="input" type={f.type || 'text'} value={String(values[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)} {...common} />;
         }
         return (
-          <div key={f.key} className={`field ${f.span2 || ['textarea', 'i18n', 'i18n-area', 'multi', 'tags', 'products', 'variants'].includes(f.type || '') ? 'span-2' : ''}`}>
-            <label>{f.label}{f.required && ' *'}</label>
+          <div key={f.key} className={`field ${f.span2 || ['textarea', 'i18n', 'i18n-area', 'multi', 'tags', 'products', 'variants', 'image'].includes(f.type || '') || (f.type === 'select' && (f.options ?? []).some((o) => o.label.length > 16)) ? 'span-2' : f.half || SHORT.includes(f.type || '') ? 'short' : ''}`}>
+            <Lbl help={f.help ?? HELP_BY_KEY[f.key]} required={f.required}>{f.label}</Lbl>
             {input}
-            {f.hint && <span className="hint xs muted">{f.hint}</span>}
+            {f.hint && <span className="hint">{f.hint}</span>}
           </div>
         );
       })}

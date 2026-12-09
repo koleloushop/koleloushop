@@ -22,7 +22,7 @@ export default function CategoriesPage() {
     fields: [
       { key: 'name', label: t('adm.name'), type: 'i18n', required: true },
       { key: 'description', label: t('adm.description'), type: 'i18n-area' },
-      { key: 'parentId', label: t('adm.categories.parent'), type: 'select', options: [{ value: '', label: t('adm.categories.root') }, ...all.filter((c) => !c.parentId).map((c) => ({ value: c.id, label: trName(c, locale) }))] },
+      { key: 'parentId', help: 'catParent', label: t('adm.categories.parent'), type: 'select', options: [{ value: '', label: t('adm.categories.root') }, ...all.filter((c) => !c.parentId).map((c) => ({ value: c.id, label: trName(c, locale) }))] },
       { key: 'imageUrl', label: t('adm.image'), type: 'image' },
       { key: 'color', label: t('adm.color'), type: 'color' },
       { key: 'position', label: t('adm.position'), type: 'number' },

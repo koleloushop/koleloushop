@@ -10,7 +10,7 @@ import { Icon } from '@/components/Icon';
 import { Modal } from '@/components/Modal';
 import { DataTable, PageHead, StatePager, StatusBadge, Toolbar, useSearch } from '@/components/admin/ui';
 
-interface Row { id: string; number: string; email: string; status: string; totalCents: number; createdAt: string; paidAt: string | null; shippingAddress: { firstName: string; lastName: string; state: string }; promisedShipAt: string | null }
+interface Row { id: string; number: string; email: string; status: string; totalCents: number; createdAt: string; paidAt: string | null; shippingAddress: { firstName: string; lastName: string; state: string }; promisedShipAt: string | null; simulated?: boolean }
 type Res = { counts?: Record<string, number> };
 const STATUSES = ['PAID', 'PREPARING', 'PARTIALLY_SHIPPED', 'SHIPPED', 'DELIVERED', 'PENDING_PAYMENT', 'CANCELLED', 'REFUNDED'];
 
@@ -61,7 +61,7 @@ function Inner() {
       </div>
       <DataTable<Row> rows={data?.items || null} onRow={(r) => router.push(href(`/admin/orders/${r.id}`))} cols={[
         { key: 'sel', label: '', render: (r) => <input type="checkbox" checked={sel.includes(r.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(r.id)} aria-label={r.number} style={{ width: 18, height: 18, accentColor: 'var(--primary)' }} /> },
-        { key: 'number', label: t('adm.orders.number'), render: (r) => <b>{r.number}</b> },
+        { key: 'number', label: t('adm.orders.number'), render: (r) => <b className="row" style={{ gap: 6 }}>{r.number}{r.simulated && <span className="badge badge-sim">{t('pay.sim.badge')}</span>}</b> },
         { key: 'date', label: t('adm.date'), render: (r) => date(r.paidAt || r.createdAt) },
         { key: 'customer', label: t('adm.n.customers'), render: (r) => <span>{r.shippingAddress?.firstName} {r.shippingAddress?.lastName}<span className="muted xs" style={{ display: 'block' }}>{r.email}</span></span> },
         { key: 'state', label: t('address.state'), render: (r) => r.shippingAddress?.state || '—', hideMobile: true },

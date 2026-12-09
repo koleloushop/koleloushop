@@ -4,7 +4,6 @@ import { AddressDto, cleanAddress, CleanAddress } from '../../common/address.dto
 import { randomToken } from '../../common/crypto';
 import { pickTranslation } from '../../common/i18n';
 import { json } from '../../common/json';
-import { env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CartOwner, CartService, CartView } from '../cart/cart.service';
 import { SettingsService } from '../core/settings.service';
@@ -37,10 +36,10 @@ export class CheckoutService {
     if (owner.userId) {
       const user = await this.db.user.findUniqueOrThrow({ where: { id: owner.userId } });
       if (checkout.requireVerifiedEmail && !user.emailVerifiedAt) throw new ForbiddenException({ code: 'EMAIL_NOT_VERIFIED', message: 'Confirmez votre adresse e-mail' });
-      return { checkout, userId: user.id, email: user.email };
+      return { checkout, userId: user.id, email: user.email, isStaff: user.isStaff };
     }
     if (!checkout.guestEnabled) throw new ForbiddenException({ code: 'ACCOUNT_REQUIRED', message: 'Creez un compte ou connectez-vous pour commander' });
-    return { checkout, userId: null, email: email?.toLowerCase() ?? null };
+    return { checkout, userId: null, email: email?.toLowerCase() ?? null, isStaff: false };
   }
 
   private async address(userId: string | null, d: CheckoutInput): Promise<CleanAddress | null> {
@@ -85,7 +84,7 @@ export class CheckoutService {
     const c = await this.compute(owner, d, locale);
     return {
       cart: c.cart, shippingOptions: c.delivery.options, blocked: c.delivery.blocked, selectedRateId: c.selected?.id ?? null,
-      totals: c.totals, paymentProviders: await this.payments.available(),
+      totals: c.totals, paymentProviders: await this.payments.available(c.who),
     };
   }
 
@@ -129,7 +128,7 @@ export class CheckoutService {
     if (blocking.length) throw new ConflictException({ code: 'CART_CHANGED', message: 'Votre panier a change, verifiez-le', warnings: blocking });
     if (c.cart.subtotalCents < Number(c.who.checkout.minOrderCents)) throw new BadRequestException({ code: 'MIN_ORDER', message: 'Montant minimal de commande non atteint' });
     const provider = c.totals.totalCents > 0 ? d.provider : undefined;
-    if (c.totals.totalCents > 0 && (!provider || !(await this.payments.available()).includes(provider))) throw new BadRequestException({ code: 'PAYMENT_UNAVAILABLE', message: 'Choisissez un moyen de paiement' });
+    if (c.totals.totalCents > 0 && (!provider || !(await this.payments.available(c.who)).includes(provider))) throw new BadRequestException({ code: 'PAYMENT_UNAVAILABLE', message: 'Choisissez un moyen de paiement' });
 
     const billing = d.billingAddress ? cleanAddress(d.billingAddress) : c.address;
     const lines = c.cart.items.filter((i) => i.quantity > 0);
@@ -190,7 +189,7 @@ export class CheckoutService {
       return { ...base, paid: true, payment: null };
     }
     try {
-      const started = await this.payments.start(provider, order);
+      const started = await this.payments.start(provider, order, c.who);
       await this.db.payment.create({ data: { orderId: order.id, provider, providerRef: started.providerRef, amountCents: order.totalCents } });
       return { ...base, paid: false, payment: started };
     } catch (e) {
@@ -199,13 +198,27 @@ export class CheckoutService {
     }
   }
 
-  async fakePay(orderId: string, accessToken: string, outcome: 'success' | 'failure') {
-    if (!env().FAKE_PAYMENTS || env().NODE_ENV === 'production') throw new NotFoundException();
-    const order = await this.db.order.findFirst({ where: { id: orderId, accessToken } });
-    if (!order) throw new NotFoundException();
-    if (outcome === 'success') await this.orders.markPaid(order.id, { provider: 'fake', providerRef: `fake_${order.id}`, amountCents: order.totalCents, method: 'test' });
-    else await this.failed(order.id, 'fake', `fake_${order.id}`);
-    return { status: (await this.db.order.findUniqueOrThrow({ where: { id: orderId } })).status };
+  /**
+   * Paiement simulé (carte de test) : aucune somme n'est encaissée. Le navigateur n'envoie JAMAIS le numéro de carte,
+   * seulement le résultat voulu, la marque et les 4 derniers chiffres (pour l'historique des transactions).
+   * Un refus est noté comme une tentative échouée ; la commande reste à payer et peut être retentée.
+   */
+  async fakePay(orderId: string, accessToken: string, outcome: 'success' | 'failure', card?: { brand?: string; last4?: string }, reason?: string) {
+    const order = await this.db.order.findFirst({ where: { id: orderId, accessToken }, include: { payments: true, user: { select: { isStaff: true } } } });
+    const started = order?.payments.find((p) => p.provider === 'fake');
+    if (!order || !started) throw new NotFoundException();
+    const real = (await this.payments.available(order.user)).some((p) => p !== 'fake');
+    if (!this.payments.simulationFor(order.user, real)) throw new ForbiddenException({ code: 'SIMULATION_OFF', message: 'Le paiement simule est desactive' });
+    const method = card?.last4 ? `${card.brand || 'card'}·${card.last4}` : 'test';
+    if (order.status === 'PENDING_PAYMENT' || (order.status === 'CANCELLED' && !order.paidAt)) {
+      if (outcome === 'success') await this.orders.markPaid(order.id, { provider: 'fake', providerRef: started.providerRef, amountCents: order.totalCents, method });
+      else {
+        // chaque refus garde sa propre ligne dans l'historique
+        await this.db.payment.create({ data: { orderId: order.id, provider: 'fake', providerRef: `fake_fail_${order.id}_${Date.now()}`, amountCents: order.totalCents, status: 'FAILED', method } });
+        await this.orders.event(order.id, 'payment_failed', reason || 'declined');
+      }
+    }
+    return { status: (await this.db.order.findUniqueOrThrow({ where: { id: orderId } })).status, outcome, reason: outcome === 'failure' ? reason || 'declined' : undefined };
   }
 
   async failed(orderId: string, provider: string, providerRef: string) {

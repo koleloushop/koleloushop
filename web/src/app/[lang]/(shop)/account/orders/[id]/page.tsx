@@ -12,6 +12,7 @@ import { Modal, ConfirmModal } from '@/components/Modal';
 import { OrderTimeline, ShipmentCard } from '@/components/OrderTracker';
 import { AddressView } from '@/components/AddressForm';
 import { PhotoPicker } from '@/components/PhotoPicker';
+import { PaymentRow } from '@/components/PaymentRow';
 import type { CustomerOrder } from '@/lib/types';
 
 const SHOWN_EVENTS = ['created', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'refunded', 'delayed', 'delay_accepted', 'tracking_updated', 'return_requested', 'shipment_removed'];
@@ -48,7 +49,7 @@ export default function OrderDetail() {
       <Link href={href('/account/orders')} className="link-btn row small"><Icon name="back" size={16} />{t('account.orders')}</Link>
       <div className="spread" style={{ alignItems: 'flex-start' }}>
         <div><h1>{t('checkout.orderNumber', { number: o.number })}</h1><div className="muted small">{dateTime(o.createdAt)}</div></div>
-        <span className="badge badge-primary">{t(`order.status.${o.status}`)}</span>
+        <span className="row" style={{ gap: 6 }}>{o.simulated && <span className="badge badge-sim">{t('pay.sim.badge')}</span>}<span className="badge badge-primary">{t(`order.status.${o.status}`)}</span></span>
       </div>
 
       <div className="row-wrap">
@@ -92,6 +93,14 @@ export default function OrderDetail() {
           <div className="kv total"><span>{t('cart.total')}</span><span>{money(o.totalCents)}</span></div>
         </div>
       </div>
+
+      {!!o.payments?.length && (
+        <div className="card">
+          <div className="card-title spread"><span className="row"><Icon name="dollar" size={18} />{t('pay.payment')}</span><Link className="link-btn xs" href={href('/account/payments')}>{t('pay.tx.title')} →</Link></div>
+          {o.payments.map((p) => <PaymentRow key={p.id} p={p} />)}
+          {o.refunds.map((r, i) => <PaymentRow key={`r${i}`} p={{ id: `r${i}`, kind: 'refund', provider: '', method: null, status: 'SUCCEEDED', amountCents: r.amountCents, at: r.at, simulated: o.simulated }} />)}
+        </div>
+      )}
 
       <div className="grid grid-2">
         <div className="card"><div className="card-title"><Icon name="pin" size={18} />{t('acc.order.shipTo')}</div><AddressView a={o.shippingAddress} />{o.shippingMethod && <div className="muted xs" style={{ marginTop: 8 }}>{o.shippingMethod.name}</div>}</div>

@@ -86,6 +86,8 @@ describe('KoLelouShop : de l\'inscription au colis livre', () => {
     const up = await http().post('/v1/admin/media').set(as(state.admin)).attach('file', photo, 'photo.jpg');
     expect(up.status).toBe(201);
     const media = Array.isArray(up.body) ? up.body[0] : up.body;
+    // le traitement part en tache de fond : on attend la fin avant de retoucher
+    for (let i = 0; i < 60; i++) { const m = await db.media.findUniqueOrThrow({ where: { id: media.id } }); if (m.status === 'READY' || m.status === 'FAILED') break; await new Promise((r) => setTimeout(r, 250)); }
     await http().post('/v1/admin/media/process').set(as(state.admin)).send({ mediaIds: [media.id], recipe: { aspect: '1:1', frameId: (await db.frame.findUniqueOrThrow({ where: { key: 'burgundy-line' } })).id } }).expect((r) => expect(r.status).toBeLessThan(300));
     const done = await db.media.findUniqueOrThrow({ where: { id: media.id }, include: { variants: true } });
     expect(done.error).toBeNull();
@@ -119,8 +121,21 @@ describe('KoLelouShop : de l\'inscription au colis livre', () => {
     expect(second.body.orderId).toBe(first.body.orderId);
     state.order = first.body;
     expect((await db.variant.findUniqueOrThrow({ where: { id: state.variantId } })).reserved).toBe(2);
-    await http().post(`/v1/checkout/fake/${state.order.orderId}`).send({ accessToken: state.order.accessToken, outcome: 'success' }).expect(200);
+    // refus simulé : la commande reste à payer, la tentative est gardée dans l'historique
+    const refused = await http().post(`/v1/checkout/fake/${state.order.orderId}`).send({ accessToken: state.order.accessToken, outcome: 'failure', reason: 'insufficient_funds', card: { brand: 'visa', last4: '9995' } }).expect(200);
+    expect([refused.body.status, refused.body.reason]).toEqual(['PENDING_PAYMENT', 'insufficient_funds']);
+    await http().post(`/v1/checkout/fake/${state.order.orderId}`).send({ accessToken: 'mauvais-jeton', outcome: 'success' }).expect(404);
+    await http().post(`/v1/checkout/fake/${state.order.orderId}`).send({ accessToken: state.order.accessToken, outcome: 'success', card: { last4: '42' } }).expect(400);
+    await http().post(`/v1/checkout/fake/${state.order.orderId}`).send({ accessToken: state.order.accessToken, outcome: 'success', card: { brand: 'visa', last4: '4242' } }).expect(200);
     await http().post(`/v1/checkout/fake/${state.order.orderId}`).send({ accessToken: state.order.accessToken, outcome: 'success' });
+    const tx = await http().get('/v1/me/transactions').set(as(state.client)).expect(200);
+    const mineTx = tx.body.items.filter((i: { orderId: string }) => i.orderId === state.order.orderId);
+    expect(mineTx.map((i: { status: string; method: string }) => `${i.status}:${i.method}`).sort()).toEqual(['FAILED:visa·9995', 'SUCCEEDED:visa·4242']);
+    expect(tx.body.totals.paidCents).toBe(state.order.totalCents);
+    expect(JSON.stringify(tx.body)).not.toContain('providerRef');
+    const viewed = await http().get(`/v1/me/orders/${state.order.orderId}`).set(as(state.client)).expect(200);
+    expect(viewed.body.simulated).toBe(true);
+    await http().get('/v1/me/transactions').set(as(state.other)).expect(200).then((r) => expect(JSON.stringify(r.body)).not.toContain(state.order.orderId));
     const v = await db.variant.findUniqueOrThrow({ where: { id: state.variantId } });
     expect([v.stock, v.reserved]).toEqual([3, 0]);
     expect(mails.some((m) => m.to === email && m.attachments?.length)).toBe(true);

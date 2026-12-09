@@ -30,14 +30,30 @@ export class PaymentsService {
     return (this.client ??= new Stripe(env().STRIPE_SECRET_KEY!));
   }
 
-  async available(): Promise<Provider[]> {
+  /**
+   * Moyens de paiement proposés. `viewer` : la personne qui paie (le mode « team » ne simule que pour l'équipe).
+   * Le paiement simulé (« fake ») :
+   *  - en développement avec FAKE_PAYMENTS=true ;
+   *  - en production avec PAYMENT_SIMULATION=true|team, SEULEMENT tant qu'aucun vrai moyen n'est actif
+   *    (impossible d'oublier la simulation ouverte le jour où Stripe/PayPal sont branchés).
+   */
+  async available(viewer?: { isStaff?: boolean } | null): Promise<Provider[]> {
     const s = await this.settings.get('payments');
     const e = env();
     const out: Provider[] = [];
     if (s.stripeEnabled && e.STRIPE_SECRET_KEY) out.push('stripe');
     if (s.paypalEnabled && e.PAYPAL_CLIENT_ID && e.PAYPAL_CLIENT_SECRET) out.push('paypal');
-    if (e.FAKE_PAYMENTS && e.NODE_ENV !== 'production') out.push('fake');
+    if (this.simulationFor(viewer, out.length > 0)) out.push('fake');
     return out;
+  }
+
+  /** La simulation est-elle permise pour cette personne ? (`realActive` : Stripe ou PayPal déjà proposés) */
+  simulationFor(viewer?: { isStaff?: boolean } | null, realActive = false) {
+    const e = env();
+    if (e.NODE_ENV !== 'production' && e.FAKE_PAYMENTS) return true;
+    if (realActive) return false;
+    if (e.PAYMENT_SIMULATION === 'all') return true;
+    return e.PAYMENT_SIMULATION === 'team' && !!viewer?.isStaff;
   }
 
   async paypal(path: string, method: 'GET' | 'POST', body?: unknown, requestId?: string): Promise<any> {
@@ -64,8 +80,8 @@ export class PaymentsService {
     return res.json();
   }
 
-  async start(provider: Provider, order: { id: string; number: string; totalCents: number; email: string; accessToken: string; locale: string }): Promise<Started> {
-    if (!(await this.available()).includes(provider)) throw new BadRequestException({ code: 'PAYMENT_UNAVAILABLE', message: 'Moyen de paiement indisponible' });
+  async start(provider: Provider, order: { id: string; number: string; totalCents: number; email: string; accessToken: string; locale: string }, viewer?: { isStaff?: boolean } | null): Promise<Started> {
+    if (!(await this.available(viewer)).includes(provider)) throw new BadRequestException({ code: 'PAYMENT_UNAVAILABLE', message: 'Moyen de paiement indisponible' });
     if (provider === 'fake') return { provider, providerRef: `fake_${order.id}` };
     if (provider === 'stripe') {
       const intent = await this.stripe().paymentIntents.create(
@@ -105,10 +121,8 @@ export class PaymentsService {
   }
 
   async refund(provider: string, providerRef: string, amountCents: number, key: string, orderId?: string): Promise<string> {
-    if (provider === 'fake') {
-      if (env().NODE_ENV === 'production') throw new BadRequestException('Paiement factice interdit en production');
-      return `fake_refund_${key}`;
-    }
+    // paiement simulé : aucun argent n'a bougé, le « remboursement » est seulement noté
+    if (provider === 'fake') return `fake_refund_${key}`;
     if (provider === 'stripe') return (await this.stripe().refunds.create({ payment_intent: providerRef, amount: amountCents, metadata: { source: REFUND_SOURCE, ...(orderId ? { orderId } : {}) } }, { idempotencyKey: key })).id;
     const order = await this.paypal(`/v2/checkout/orders/${encodeURIComponent(providerRef)}`, 'GET');
     const capture = order.purchase_units?.[0]?.payments?.captures?.[0];

@@ -8,6 +8,7 @@ import { useToast } from '@/lib/toast';
 import { useSession } from '@/lib/session';
 import { useAdminList } from '@/lib/admin';
 import { Icon } from '@/components/Icon';
+import { InfoTip } from '@/components/admin/InfoTip';
 import { Modal } from '@/components/Modal';
 import { DataTable, PageHead, StatePager, StatusBadge, Tabs, Toolbar, useSearch } from '@/components/admin/ui';
 
@@ -80,14 +81,14 @@ function Templates() {
         {draft && (
           <div className="stack">
             <p className="muted small" style={{ margin: 0 }}>{t('adm.emails.variables', { list: (draft.variables || []).map((v) => `{{${v}}}`).join('  ') })}</p>
-            <div className="row-wrap">
-              <label className="row small"><span className="switch"><input type="checkbox" checked={draft.emailEnabled} disabled={draft.isEssential && draft.emailEnabled} onChange={(e) => upd({ emailEnabled: e.target.checked })} /><span /></span>{t('adm.emails.byEmail')}</label>
-              <label className="row small"><span className="switch"><input type="checkbox" checked={draft.pushEnabled} onChange={(e) => upd({ pushEnabled: e.target.checked })} /><span /></span>{t('adm.emails.byPush')}</label>
-              <label className="row small"><span className="switch"><input type="checkbox" checked={draft.inAppEnabled} onChange={(e) => upd({ inAppEnabled: e.target.checked })} /><span /></span>{t('adm.emails.inApp')}</label>
+            <div className="opt-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
+              <label className="opt"><span className="switch"><input type="checkbox" checked={draft.emailEnabled} disabled={draft.isEssential && draft.emailEnabled} onChange={(e) => upd({ emailEnabled: e.target.checked })} /><span /></span><span>{t('adm.emails.byEmail')}</span></label>
+              <label className="opt"><span className="switch"><input type="checkbox" checked={draft.pushEnabled} onChange={(e) => upd({ pushEnabled: e.target.checked })} /><span /></span><span>{t('adm.emails.byPush')}</span></label>
+              <label className="opt"><span className="switch"><input type="checkbox" checked={draft.inAppEnabled} onChange={(e) => upd({ inAppEnabled: e.target.checked })} /><span /></span><span>{t('adm.emails.inApp')}</span></label>
             </div>
             <TranslationsToggle lang={lang} onLang={(l) => { setLang(l); setHtml(null); }} isFilled={(l) => KEYS.some((k) => (draft.content[l]?.[k] || '').trim())} />
             {KEYS.map((k) => (
-              <label key={k} className="field"><span>{t(`adm.emails.f.${k}`)}</span>
+              <label key={k} className="field"><span className="row" style={{ gap: 6, fontSize: '.78rem', fontWeight: 700, color: 'var(--muted)' }}>{t(`adm.emails.f.${k}`)}{k === 'body' && <InfoTip topic="mailMarkup" />}</span>
                 {k === 'body' || k === 'pushBody' ? <textarea className="textarea" rows={k === 'body' ? 7 : 2} value={draft.content[lang]?.[k] || ''} onChange={(e) => setField(k, e.target.value)} readOnly={!canWrite} /> : <input className="input" value={draft.content[lang]?.[k] || ''} onChange={(e) => setField(k, e.target.value)} readOnly={!canWrite} />}
               </label>
             ))}

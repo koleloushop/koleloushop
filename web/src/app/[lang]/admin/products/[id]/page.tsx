@@ -14,6 +14,8 @@ import { ConfirmModal } from '@/components/Modal';
 import { PageHead, StatusBadge } from '@/components/admin/ui';
 import { MediaPicker, mediaThumb, type MediaItem } from '@/components/admin/MediaPicker';
 import { RichText } from '@/components/admin/RichText';
+import { Dropdown, type DDOption } from '@/components/admin/Dropdown';
+import { InfoTip, Lbl } from '@/components/admin/InfoTip';
 
 interface Tr { name: string; slug: string; shortDescription: string; description: string; warning: string; seoTitle: string; seoDescription: string; isAiDraft: boolean; sections: { title: string; body: string }[] }
 interface V { id?: string; sku: string; barcode: string; options: [string, string][]; price: string; compareAt: string; cost: string; weightGrams: string; lengthMm: string; widthMm: string; heightMm: string; isActive: boolean; trackStock: boolean; stock: string; lowStockAt: string; reserved?: number }
@@ -32,6 +34,13 @@ const TR_KEYS = ['name', 'shortDescription', 'description', 'warning', 'seoTitle
 const sameTr = (a?: Tr, b?: Tr) => TR_KEYS.every((k) => (a?.[k] ?? '') === (b?.[k] ?? ''));
 
 const blankV = (): V => ({ sku: '', barcode: '', options: [], price: '', compareAt: '', cost: '', weightGrams: '', lengthMm: '', widthMm: '', heightMm: '', isActive: true, trackStock: true, stock: '0', lowStockAt: '3' });
+/** Rayons en liste : chaque rayon principal suivi de ses sous-rayons (décalés). */
+function catOptions(cats: Cat[], locale: string): DDOption[] {
+  const name = (c: Cat) => pick(c.translations, locale);
+  const ids = new Set(cats.map((c) => c.id));
+  const roots = cats.filter((c) => !c.parentId || !ids.has(c.parentId)).sort((a, b) => name(a).localeCompare(name(b)));
+  return roots.flatMap((r) => [{ value: r.id, label: name(r) }, ...cats.filter((c) => c.parentId === r.id).sort((a, b) => name(a).localeCompare(name(b))).map((c) => ({ value: c.id, label: name(c), depth: 1 }))]);
+}
 const num = (v: string) => (v === '' ? null : Number(v));
 
 export default function ProductEditor() {
@@ -199,16 +208,16 @@ export default function ProductEditor() {
             <div className="field"><label>{t('adm.products.name')} *</label><input className="input" value={cur.name} onChange={(e) => setT({ name: e.target.value })} maxLength={160} /></div>
             <div className="field"><label>{t('adm.products.short')}</label><input className="input" value={cur.shortDescription} onChange={(e) => setT({ shortDescription: e.target.value })} maxLength={400} /></div>
             <div className="field"><label>{t('adm.products.description')}</label><RichText key={lang} value={cur.description} onChange={(html) => setT({ description: html })} minHeight={160} /></div>
-            <div className="field"><label>{t('adm.products.warning')}</label><input className="input" value={cur.warning} onChange={(e) => setT({ warning: e.target.value })} placeholder={t('adm.products.warningHint')} /></div>
-            <details><summary className="small" style={{ cursor: 'pointer', fontWeight: 700 }}>{t('adm.products.sections')}</summary>
-              <div className="stack" style={{ marginTop: 10 }}>
+            <div className="field"><Lbl help="pWarning">{t('adm.products.warning')}</Lbl><input className="input" value={cur.warning} onChange={(e) => setT({ warning: e.target.value })} placeholder={t('adm.products.warningHint')} /></div>
+            <details><summary className="small row" style={{ cursor: 'pointer', fontWeight: 700 }}>{t('adm.products.sections')}<InfoTip topic="pSections" /></summary>
+              <div className="stack" style={{ marginTop: 8 }}>
                 {cur.sections.map((s, i) => <div key={i} className="card-flat col"><div className="row"><input className="input" value={s.title} placeholder={t('adm.products.sectionTitle')} onChange={(e) => setT({ sections: cur.sections.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} /><button className="btn btn-icon btn-sm btn-danger-soft" onClick={() => setT({ sections: cur.sections.filter((_, j) => j !== i) })} aria-label={t('common.delete')}><Icon name="trash" size={14} /></button></div><textarea className="textarea" rows={3} value={s.body} onChange={(e) => setT({ sections: cur.sections.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)) })} /></div>)}
                 <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setT({ sections: [...cur.sections, { title: '', body: '' }] })}><Icon name="plus" size={14} />{t('adm.products.addSection')}</button>
               </div>
             </details>
-            <details><summary className="small" style={{ cursor: 'pointer', fontWeight: 700 }}>{t('adm.products.seo')}</summary>
+            <details><summary className="small row" style={{ cursor: 'pointer', fontWeight: 700 }}>{t('adm.products.seo')}<InfoTip topic="pSeo" /></summary>
               <div className="stack" style={{ marginTop: 10 }}>
-                <div className="field"><label>{t('adm.products.slug')}</label><input className="input" value={cur.slug} onChange={(e) => setT({ slug: slugify(e.target.value) })} placeholder={slugify(cur.name)} /></div>
+                <div className="field"><Lbl help="pSlug">{t('adm.products.slug')}</Lbl><input className="input" value={cur.slug} onChange={(e) => setT({ slug: slugify(e.target.value) })} placeholder={slugify(cur.name)} /></div>
                 <div className="field"><label>{t('adm.products.seoTitle')}</label><input className="input" value={cur.seoTitle} onChange={(e) => setT({ seoTitle: e.target.value })} maxLength={70} /></div>
                 <div className="field"><label>{t('adm.products.seoDescription')}</label><textarea className="textarea" rows={2} value={cur.seoDescription} onChange={(e) => setT({ seoDescription: e.target.value })} maxLength={170} /></div>
               </div>
@@ -217,7 +226,7 @@ export default function ProductEditor() {
 
           {/* Photos */}
           <div className="card stack">
-            <div className="spread"><div className="card-title" style={{ margin: 0 }}><Icon name="image" size={18} />{t('adm.products.photos')}</div><button className="btn btn-soft btn-sm" onClick={() => setPicker(true)}><Icon name="plus" size={15} />{t('adm.products.addPhotos')}</button></div>
+            <div className="spread"><div className="card-title" style={{ margin: 0 }}><Icon name="image" size={18} />{t('adm.products.photos')}<InfoTip topic="pPhotos" /></div><button className="btn btn-soft btn-sm" onClick={() => setPicker(true)}><Icon name="plus" size={15} />{t('adm.products.addPhotos')}</button></div>
             {media.length === 0 ? <p className="muted small">{t('adm.products.noPhotos')}</p> : (
               <div className="adm-gallery">
                 {media.map((m, i) => { const src = mediaThumb(m, 200); return (
@@ -237,25 +246,30 @@ export default function ProductEditor() {
 
           {/* Variantes */}
           <div className="card stack">
-            <div className="spread"><div className="card-title" style={{ margin: 0 }}><Icon name="layers" size={18} />{t('adm.products.variants')}</div><button className="btn btn-soft btn-sm" onClick={() => setVariants((s) => [...s, blankV()])}><Icon name="plus" size={15} />{t('adm.products.addVariant')}</button></div>
+            <div className="spread"><div className="card-title" style={{ margin: 0 }}><Icon name="layers" size={18} />{t('adm.products.variants')}<InfoTip topic="pVariants" /></div><button className="btn btn-soft btn-sm" onClick={() => setVariants((s) => [...s, blankV()])}><Icon name="plus" size={15} />{t('adm.products.addVariant')}</button></div>
             {variants.map((v, i) => (
-              <div key={v.id || `n${i}`} className="adm-var stack" style={{ gap: 12 }}>
+              <div key={v.id || `n${i}`} className="adm-var stack" style={{ gap: 10 }}>
                 <div className="spread"><b className="small">{v.options.filter(([, x]) => x).map(([, x]) => x).join(' / ') || t('adm.products.variant', { n: i + 1 })}</b><div className="row">
                   <label className="row small" style={{ gap: 6 }}><span className="switch"><input type="checkbox" checked={v.isActive} onChange={(e) => setV(i, { isActive: e.target.checked })} /><span /></span>{t('adm.active')}</label>
                   {variants.length > 1 && <button className="btn btn-icon btn-sm btn-danger-soft" onClick={() => setVariants((s) => s.filter((_, j) => j !== i))} aria-label={t('common.delete')}><Icon name="trash" size={14} /></button>}
                 </div></div>
                 <div className="form-grid cols-2">
-                  <div className="field"><label>{t('adm.products.price')} *</label><div className="adm-money"><span>$</span><input className="input" type="number" inputMode="decimal" step="0.01" min="0" value={v.price} onChange={(e) => setV(i, { price: e.target.value })} /></div></div>
-                  <div className="field"><label>{t('adm.products.compareAt')}</label><div className="adm-money"><span>$</span><input className="input" type="number" inputMode="decimal" step="0.01" min="0" value={v.compareAt} onChange={(e) => setV(i, { compareAt: e.target.value })} /></div></div>
-                  <div className="field"><label>{t('adm.products.cost')}</label><div className="adm-money"><span>$</span><input className="input" type="number" inputMode="decimal" step="0.01" min="0" value={v.cost} onChange={(e) => setV(i, { cost: e.target.value })} /></div></div>
-                  <div className="field"><label>{t('adm.products.weight')} <span className="muted">{grams(v.weightGrams)}</span></label><input className="input" type="number" inputMode="numeric" min="0" value={v.weightGrams} onChange={(e) => setV(i, { weightGrams: e.target.value })} /></div>
-                  <div className="field"><label>SKU</label><input className="input" value={v.sku} onChange={(e) => setV(i, { sku: e.target.value })} placeholder={t('adm.products.skuAuto')} /></div>
-                  <div className="field"><label>{t('adm.products.barcode')}</label><input className="input" value={v.barcode} onChange={(e) => setV(i, { barcode: e.target.value })} inputMode="numeric" /></div>
-                  <div className="field"><label>{t('adm.products.stock')}</label>{v.id ? <div className="row"><b>{Number(v.stock) - (v.reserved || 0)}</b><span className="muted xs">{t('adm.products.stockHint')}</span><Link className="btn btn-soft btn-sm" href={href(`/admin/inventory?q=${encodeURIComponent(v.sku)}`)}>{t('adm.products.adjust')}</Link></div> : <input className="input" type="number" min="0" value={v.stock} onChange={(e) => setV(i, { stock: e.target.value })} />}</div>
-                  <div className="field"><label>{t('adm.products.lowStock')}</label><input className="input" type="number" min="0" value={v.lowStockAt} onChange={(e) => setV(i, { lowStockAt: e.target.value })} /></div>
+                  <div className="field short"><Lbl required>{t('adm.products.price')}</Lbl><div className="adm-money"><span>$</span><input className="input" type="number" inputMode="decimal" step="0.01" min="0" value={v.price} onChange={(e) => setV(i, { price: e.target.value })} /></div></div>
+                  <div className="field short"><Lbl help="pCompare">{t('adm.products.compareAt')}</Lbl><div className="adm-money"><span>$</span><input className="input" type="number" inputMode="decimal" step="0.01" min="0" value={v.compareAt} onChange={(e) => setV(i, { compareAt: e.target.value })} /></div></div>
+                  <div className="field short"><Lbl help="pStock">{t('adm.products.stock')}</Lbl>{v.id ? <div className="row" title={t('adm.products.stockHint')}><b>{Number(v.stock) - (v.reserved || 0)}</b><Link className="btn btn-soft btn-sm" href={href(`/admin/inventory?q=${encodeURIComponent(v.sku)}`)}>{t('adm.products.adjust')}</Link></div> : <input className="input" type="number" min="0" value={v.stock} onChange={(e) => setV(i, { stock: e.target.value })} />}</div>
+                  <div className="field short"><Lbl help="pWeight">{t('adm.products.weight')} <span className="muted">{grams(v.weightGrams)}</span></Lbl><input className="input" type="number" inputMode="numeric" min="0" value={v.weightGrams} onChange={(e) => setV(i, { weightGrams: e.target.value })} /></div>
                 </div>
-                <div className="col"><div className="label">{t('adm.products.options')}</div>
-                  {v.options.map(([k, x], j) => <div key={j} className="row"><input className="input" value={k} placeholder={t('adm.products.optName')} onChange={(e) => setV(i, { options: v.options.map((o, q) => (q === j ? [e.target.value, o[1]] : o)) })} /><input className="input" value={x} placeholder={t('adm.products.optValue')} onChange={(e) => setV(i, { options: v.options.map((o, q) => (q === j ? [o[0], e.target.value] : o)) })} /><button className="btn btn-icon btn-sm btn-ghost" onClick={() => setV(i, { options: v.options.filter((_, q) => q !== j) })} aria-label={t('common.remove')}><Icon name="x" size={14} /></button></div>)}
+                <details className="fold" open={!v.id && !v.sku}>
+                  <summary>{t('adm.products.moreDetails')}<Icon name="down" size={15} className="fold-caret" /></summary>
+                  <div className="fold-body form-grid cols-2">
+                    <div className="field short"><Lbl help="pSku">SKU</Lbl><input className="input" value={v.sku} onChange={(e) => setV(i, { sku: e.target.value })} placeholder={t('adm.products.skuAuto')} /></div>
+                    <div className="field short"><Lbl help="pBarcode">{t('adm.products.barcode')}</Lbl><input className="input" value={v.barcode} onChange={(e) => setV(i, { barcode: e.target.value })} inputMode="numeric" /></div>
+                    <div className="field short"><Lbl help="pCost">{t('adm.products.cost')}</Lbl><div className="adm-money"><span>$</span><input className="input" type="number" inputMode="decimal" step="0.01" min="0" value={v.cost} onChange={(e) => setV(i, { cost: e.target.value })} /></div></div>
+                    <div className="field short"><Lbl help="pStock">{t('adm.products.lowStock')}</Lbl><input className="input" type="number" min="0" value={v.lowStockAt} onChange={(e) => setV(i, { lowStockAt: e.target.value })} /></div>
+                  </div>
+                </details>
+                <div className="col" style={{ gap: 6 }}><div className="label row" style={{ gap: 6 }}>{t('adm.products.options')}<InfoTip topic="pOptions" /></div>
+                  {v.options.map(([k, x], j) => <div key={j} className="row" style={{ gap: 6 }}><input className="input" value={k} placeholder={t('adm.products.optName')} onChange={(e) => setV(i, { options: v.options.map((o, q) => (q === j ? [e.target.value, o[1]] : o)) })} /><input className="input" value={x} placeholder={t('adm.products.optValue')} onChange={(e) => setV(i, { options: v.options.map((o, q) => (q === j ? [o[0], e.target.value] : o)) })} /><button className="btn btn-icon btn-sm btn-ghost" onClick={() => setV(i, { options: v.options.filter((_, q) => q !== j) })} aria-label={t('common.remove')}><Icon name="x" size={14} /></button></div>)}
                   <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setV(i, { options: [...v.options, ['', '']] })}><Icon name="plus" size={14} />{t('adm.products.addOption')}</button>
                 </div>
               </div>
@@ -266,35 +280,44 @@ export default function ProductEditor() {
         <div className="stack">
           {!isNew && (
             <div className="card stack">
-              <div className="card-title" style={{ margin: 0 }}><Icon name="flag" size={18} />{t('adm.products.publication')}</div>
-              <select className="select" value={status} onChange={(e) => setStatus(e.target.value)} disabled={!canWrite}>{['DRAFT', 'PUBLISHED', 'SCHEDULED', 'ARCHIVED'].map((s) => <option key={s} value={s}>{t(`adm.pstatus.${s}`)}</option>)}</select>
+              <div className="card-title" style={{ margin: 0 }}><Icon name="flag" size={18} />{t('adm.products.publication')}<InfoTip topic="pStatus" /></div>
+              <div className="row" style={{ gap: 8 }}>
+                <select className="select" value={status} onChange={(e) => setStatus(e.target.value)} disabled={!canWrite}>{['DRAFT', 'PUBLISHED', 'SCHEDULED', 'ARCHIVED'].map((s) => <option key={s} value={s}>{t(`adm.pstatus.${s}`)}</option>)}</select>
+                <button className="btn btn-soft" style={{ flex: 'none' }} onClick={() => applyStatus(status)} disabled={busy === 'status' || !canWrite}>{busy === 'status' ? <span className="spinner" /> : t('adm.apply')}</button>
+              </div>
               {status === 'SCHEDULED' && <input className="input" type="datetime-local" value={publishAt} onChange={(e) => setPublishAt(e.target.value)} />}
-              <button className="btn btn-soft btn-sm" onClick={() => applyStatus(status)} disabled={busy === 'status' || !canWrite}>{busy === 'status' ? <span className="spinner" /> : t('adm.apply')}</button>
             </div>
           )}
           <div className="card stack">
             <div className="card-title" style={{ margin: 0 }}><Icon name="grid" size={18} />{t('adm.products.organize')}</div>
-            <div className="col"><div className="label">{t('adm.n.categories')}</div>
-              <div className="chips" style={{ flexWrap: 'wrap', overflow: 'visible' }}>{cats.map((c) => { const on = catIds.includes(c.id); return <button key={c.id} type="button" className={`chip ${on ? 'active' : ''}`} onClick={() => setCatIds((s) => (on ? s.filter((x) => x !== c.id) : [...s, c.id]))}>{c.parentId ? '↳ ' : ''}{pick(c.translations, locale)}</button>; })}</div>
+            <div className="field"><Lbl help="pCats">{t('adm.n.categories')}</Lbl><Dropdown multiple options={catOptions(cats, locale)} value={catIds} onChange={setCatIds} placeholder={t('adm.products.pickCats')} title={t('adm.n.categories')} /></div>
+            <div className="form-grid cols-2">
+              <div className="field short"><label>{t('adm.n.brands')}</label><select className="select" value={f.brandId} onChange={fieldChange('brandId')}><option value="">—</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+              <div className="field short"><Lbl help="pAttrSet">{t('adm.products.attrSet')}</Lbl><select className="select" value={f.attributeSetId} onChange={(e) => { set({ attributeSetId: e.target.value }); setAttrs({}); }}><option value="">—</option>{sets.map((s) => <option key={s.id} value={s.id}>{pick(s.name, locale)}</option>)}</select></div>
             </div>
-            <div className="field"><label>{t('adm.n.brands')}</label><select className="select" value={f.brandId} onChange={fieldChange('brandId')}><option value="">—</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
-            <div className="field"><label>{t('adm.products.attrSet')}</label><select className="select" value={f.attributeSetId} onChange={(e) => { set({ attributeSetId: e.target.value }); setAttrs({}); }}><option value="">—</option>{sets.map((s) => <option key={s.id} value={s.id}>{pick(s.name, locale)}</option>)}</select></div>
-            {attrSet?.attributes.map((a) => { const label = pick(a.label, locale) || a.key; const v = attrs[a.key]; const val = a.translatable ? ((v as Record<string, string>)?.[lang] ?? '') : (v ?? ''); const setA = (x: unknown) => setAttrs((s) => ({ ...s, [a.key]: a.translatable ? { ...((s[a.key] as Record<string, string>) || {}), [lang]: x } : x })); return (
-              <div key={a.key} className="field"><label>{label}{a.unit ? ` (${a.unit})` : ''}{a.translatable ? ` · ${lang.toUpperCase()}` : ''}{a.requiredToPublish ? ' *' : ''}</label>
+            {attrSet && <div className="form-grid cols-2">{attrSet.attributes.map((a) => { const label = pick(a.label, locale) || a.key; const v = attrs[a.key]; const val = a.translatable ? ((v as Record<string, string>)?.[lang] ?? '') : (v ?? ''); const setA = (x: unknown) => setAttrs((s) => ({ ...s, [a.key]: a.translatable ? { ...((s[a.key] as Record<string, string>) || {}), [lang]: x } : x })); return (
+              <div key={a.key} className={`field ${a.type === 'textarea' ? 'span-2' : ''} ${['select', 'number', 'boolean'].includes(a.type) ? 'short' : ''}`}><label>{label}{a.unit ? ` (${a.unit})` : ''}{a.translatable ? ` · ${lang.toUpperCase()}` : ''}{a.requiredToPublish ? ' *' : ''}</label>
                 {a.type === 'textarea' ? <textarea className="textarea" rows={3} value={String(val)} onChange={(e) => setA(e.target.value)} />
                   : a.type === 'select' ? <select className="select" value={String(val)} onChange={(e) => setA(e.target.value)}><option value="">—</option>{a.options.map((o) => <option key={o} value={o}>{o}</option>)}</select>
                   : a.type === 'boolean' ? <label className="switch"><input type="checkbox" checked={!!val} onChange={(e) => setA(e.target.checked)} /><span /></label>
                   : <input className="input" type={a.type === 'number' ? 'number' : 'text'} value={String(val)} onChange={(e) => setA(a.type === 'number' && e.target.value !== '' ? Number(e.target.value) : e.target.value)} />}
               </div>
-            ); })}
-            <label className="row"><span className="switch"><input type="checkbox" checked={f.isFeatured} onChange={fieldChange('isFeatured')} /><span /></span><span className="small">{t('adm.products.featured')}</span></label>
+            ); })}</div>}
+            <label className="opt"><span className="switch"><input type="checkbox" checked={f.isFeatured} onChange={fieldChange('isFeatured')} /><span /></span><span>{t('adm.products.featured')}</span></label>
           </div>
           <div className="card stack">
-            <div className="card-title" style={{ margin: 0 }}><Icon name="shield" size={18} />{t('adm.products.compliance')}</div>
-            {([['fragile', 'adm.flag.fragile'], ['flammable', 'adm.flag.flammable'], ['lithiumBattery', 'adm.flag.lithium'], ['prop65', 'adm.flag.prop65']] as const).map(([k, label]) => <label key={k} className="row"><span className="switch"><input type="checkbox" checked={f[k]} onChange={fieldChange(k)} /><span /></span><span className="small">{t(label)}</span></label>)}
-            <div className="field"><label>{t('adm.products.manufacturer')}</label><input className="input" value={f.manufacturer} onChange={fieldChange('manufacturer')} /></div>
-            <div className="field"><label>{t('adm.products.handling')}</label><input className="input" type="number" min="0" value={f.handlingDays} onChange={fieldChange('handlingDays')} placeholder={t('adm.products.handlingHint')} /></div>
-            <div className="field"><label>{t('adm.products.video')}</label><input className="input" type="url" value={f.videoUrl} onChange={fieldChange('videoUrl')} placeholder="https://" /></div>
+            <div className="card-title" style={{ margin: 0 }}><Icon name="shield" size={18} />{t('adm.products.compliance')}<InfoTip topic="pFlags" /></div>
+            <div className="opt-grid">
+              {([['fragile', 'adm.flag.fragile'], ['flammable', 'adm.flag.flammable'], ['lithiumBattery', 'adm.flag.lithium'], ['prop65', 'adm.flag.prop65']] as const).map(([k, label]) => <label key={k} className="opt"><span className="switch"><input type="checkbox" checked={f[k]} onChange={fieldChange(k)} /><span /></span><span>{t(label)}</span></label>)}
+            </div>
+            <details className="fold">
+              <summary>{t('adm.products.moreInfo')}<Icon name="down" size={15} className="fold-caret" /></summary>
+              <div className="fold-body">
+                <div className="field"><label>{t('adm.products.manufacturer')}</label><input className="input" value={f.manufacturer} onChange={fieldChange('manufacturer')} /></div>
+                <div className="field"><Lbl help="pHandling">{t('adm.products.handling')}</Lbl><input className="input" type="number" min="0" value={f.handlingDays} onChange={fieldChange('handlingDays')} placeholder={t('adm.products.handlingHint')} /></div>
+                <div className="field"><Lbl help="pVideo">{t('adm.products.video')}</Lbl><input className="input" type="url" value={f.videoUrl} onChange={fieldChange('videoUrl')} placeholder="https://" /></div>
+              </div>
+            </details>
           </div>
         </div>
       </div>
