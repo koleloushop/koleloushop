@@ -1,10 +1,13 @@
+/** Anciennes valeurs par defaut : un reglage encore egal a l'une d'elles est remplace au demarrage par la nouvelle (jamais un reglage modifie a la main). */
+export const LEGACY_STORE = { email: 'bonjour@kolelou.shop', phone: '', postalAddress: 'Adresse postale a completer (obligatoire dans les e-mails marketing)' };
+
 /** Valeurs initiales de tous les reglages. Chacun est modifiable dans l'administration. */
 export const SETTING_DEFAULTS: Record<string, { isPublic: boolean; value: Record<string, any> }> = {
   store: {
     isPublic: true,
     value: {
-      name: 'KoLelouShop', legalName: 'KoLelouShop', email: 'bonjour@kolelou.shop', phone: '',
-      postalAddress: 'Adresse postale a completer (obligatoire dans les e-mails marketing)',
+      name: 'KoLelouShop', legalName: 'KoLelouShop', email: 'contact@koleloushop.com', phone: '+1 347 286 9132',
+      postalAddress: '122 N Main St, Woonsocket, RI 02895, USA',
       logoUrl: '', logoDarkUrl: '', iconUrl: '', currency: 'USD',
       socials: { instagram: '', facebook: '', tiktok: '', whatsapp: '' },
     },
@@ -16,7 +19,7 @@ export const SETTING_DEFAULTS: Record<string, { isPublic: boolean; value: Record
   },
   tax: { isPublic: false, value: { provider: 'table' } },
   payments: { isPublic: true, value: { stripeEnabled: true, paypalEnabled: false, stripePublishableKey: '', paypalClientId: '' } },
-  returns: { isPublic: true, value: { windowDays: 30, address: '', allowOpenedCosmetics: false } },
+  returns: { isPublic: true, value: { windowDays: 30, address: 'KoLelouShop — 122 N Main St, Woonsocket, RI 02895, USA', allowOpenedCosmetics: false } },
   inventory: { isPublic: false, value: { clearanceEnabled: true, clearanceRules: [{ days: 90, pct: 40 }, { days: 45, pct: 50 }] } },
   notifications: { isPublic: false, value: { adminEmails: [], dailySummaryHour: 20, abandonedCartHours: 24, unshippedAlertHours: 24 } },
   dashboard: { isPublic: false, value: { monthlyGoalCents: 500000 } },

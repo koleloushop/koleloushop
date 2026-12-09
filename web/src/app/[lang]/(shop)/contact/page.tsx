@@ -56,7 +56,8 @@ export default function ContactPage() {
             <div className="card col">
               <div className="card-title"><Icon name="store" size={18} />{s.name}</div>
               {s.email && <a className="row" href={`mailto:${s.email}`}><Icon name="mail" size={18} />{s.email}</a>}
-              {s.phone && <a className="row" href={`tel:${s.phone}`}><Icon name="phone" size={18} />{s.phone}</a>}
+              {s.postalAddress && <a className="row" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.postalAddress)}`} target="_blank" rel="noopener noreferrer"><Icon name="pin" size={18} />{s.postalAddress}</a>}
+              {s.phone && <a className="row" href={`tel:${s.phone.replace(/[^+\d]/g, '')}`}><Icon name="phone" size={18} />{s.phone}</a>}
               <hr />
               <Link className="row" href={href('/faq')}><Icon name="info" size={18} />{t('nav.faq')}</Link>
               <Link className="row" href={href('/track')}><Icon name="truck" size={18} />{t('track.title')}</Link>

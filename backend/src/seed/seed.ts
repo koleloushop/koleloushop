@@ -10,7 +10,7 @@ import { MESSAGE_TEMPLATES } from '../emails/defaults';
 import { isUntouchedDefault, templateHash, TemplateText } from '../emails/legacy';
 import { hashPassword } from '../modules/auth/auth.service';
 import { PERMISSION_LIST, ROLE_DEFAULTS } from '../modules/auth/permissions';
-import { FEATURE_DEFAULTS, SETTING_DEFAULTS } from '../modules/core/settings.defaults';
+import { FEATURE_DEFAULTS, LEGACY_STORE, SETTING_DEFAULTS } from '../modules/core/settings.defaults';
 import { StorageService } from '../modules/core/storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { COLLECTIONS, DEPARTMENTS } from './departments';
@@ -57,6 +57,18 @@ export async function seed(app: INestApplicationContext, log: (m: string) => voi
   for (const [key, def] of Object.entries(SETTING_DEFAULTS)) {
     const value = key === 'store' ? { ...def.value, ...logos } : def.value;
     await db.setting.upsert({ where: { key }, create: { key, value: json(value), isPublic: def.isPublic }, update: {} });
+  }
+  // Coordonnees de la boutique : remplace uniquement les anciennes valeurs par defaut (pas celles saisies par l'equipe).
+  {
+    const row = await db.setting.findUnique({ where: { key: 'store' } });
+    const cur = (row?.value ?? {}) as Record<string, unknown>;
+    const fresh = SETTING_DEFAULTS.store.value;
+    const next = { ...cur };
+    for (const k of ['email', 'phone', 'postalAddress'] as const) if (cur[k] === undefined || cur[k] === (LEGACY_STORE as Record<string, string>)[k]) next[k] = fresh[k];
+    if (row && JSON.stringify(next) !== JSON.stringify(cur)) { await db.setting.update({ where: { key: 'store' }, data: { value: json(next) } }); log('Coordonnees de la boutique mises a jour (e-mail, telephone, adresse).'); }
+    const ret = await db.setting.findUnique({ where: { key: 'returns' } });
+    const rv = (ret?.value ?? {}) as Record<string, unknown>;
+    if (ret && !rv.address) await db.setting.update({ where: { key: 'returns' }, data: { value: json({ ...rv, address: SETTING_DEFAULTS.returns.value.address }) } });
   }
   for (const f of FEATURE_DEFAULTS) await db.featureFlag.upsert({ where: { key: f.key }, create: f, update: { label: f.label, version: f.version } });
   if (!(await db.theme.count())) await db.theme.create({ data: { name: 'Bordeaux', tokens: json(THEME), isPublished: true, publishedAt: new Date() } });

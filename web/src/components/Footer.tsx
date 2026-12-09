@@ -42,7 +42,11 @@ export function Footer({ boot, lang, t }: { boot: Bootstrap; lang: string; t: TF
         </div>
         <div className="legal">
           <span>© {new Date().getFullYear()} {s.legalName || s.name}</span>
-          <span>{s.email}{s.phone ? ` · ${s.phone}` : ''}</span>
+          <span className="foot-contact">
+            {s.email && <a href={`mailto:${s.email}`}>{s.email}</a>}
+            {s.phone && <a href={`tel:${s.phone.replace(/[^+\d]/g, '')}`}>{s.phone}</a>}
+            {s.postalAddress && <span>{s.postalAddress}</span>}
+          </span>
         </div>
       </div>
     </footer>
