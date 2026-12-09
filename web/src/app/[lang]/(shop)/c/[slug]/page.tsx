@@ -45,7 +45,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           <h1>{cat.name}</h1>
           {cat.description && <p>{cat.description}</p>}
         </div>
-        <div className="cat-hero-pic" aria-hidden="true">
+        <div className="cat-hero-pic photo" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={photo} alt="" decoding="async" />
         </div>

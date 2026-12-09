@@ -40,12 +40,13 @@ function Fields({ facets }: { facets?: Facets }) {
     <div className="filter-box">
       <div>
         <h4>{t('filters.price')}</h4>
-        <form className="row" onSubmit={(e) => { e.preventDefault(); update({ minPrice: cents(min), maxPrice: cents(max) }); }}>
-          <input className="input" inputMode="decimal" placeholder={facets?.price ? money(facets.price.min) : 'min'} value={min} onChange={(e) => setMin(e.target.value)} aria-label="min" />
-          <span>–</span>
-          <input className="input" inputMode="decimal" placeholder={facets?.price ? money(facets.price.max) : 'max'} value={max} onChange={(e) => setMax(e.target.value)} aria-label="max" />
-          <button className="btn btn-sm btn-icon" aria-label={t('cart.apply')}><Icon name="check" size={16} /></button>
+        <form className="price-row" onSubmit={(e) => { e.preventDefault(); update({ minPrice: cents(min), maxPrice: cents(max) }); }}>
+          <input className="input" inputMode="decimal" placeholder={t('filters.min')} value={min} onChange={(e) => setMin(e.target.value)} aria-label={t('filters.min')} />
+          <span aria-hidden="true">–</span>
+          <input className="input" inputMode="decimal" placeholder={t('filters.max')} value={max} onChange={(e) => setMax(e.target.value)} aria-label={t('filters.max')} />
+          <button className="btn btn-soft btn-sm"><Icon name="check" size={16} />{t('cart.apply')}</button>
         </form>
+        {facets?.price && <p className="price-hint">{t('filters.range', { min: money(facets.price.min), max: money(facets.price.max) })}</p>}
       </div>
       <div className="col" style={{ gap: 10 }}>
         <label className="check"><input type="checkbox" checked={sp.get('inStock') === 'true'} onChange={(e) => update({ inStock: e.target.checked ? 'true' : null })} />{t('filters.inStock')}</label>

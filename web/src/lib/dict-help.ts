@@ -372,4 +372,7 @@ export const HELP: Record<string, [string, string, string]> = {
   'adm.photo.remove': ['Remove from product', 'Retirer du produit', 'Quitar del producto'],
   'adm.photo.left': ['Move earlier', 'Déplacer avant', 'Mover antes'],
   'adm.photo.right': ['Move later', 'Déplacer après', 'Mover después'],
+  'filters.min': ['Min', 'Min', 'Mín'],
+  'filters.max': ['Max', 'Max', 'Máx'],
+  'filters.range': ['From {{min}} to {{max}}', 'De {{min}} à {{max}}', 'De {{min}} a {{max}}'],
 };

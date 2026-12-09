@@ -22,7 +22,13 @@
 .suggest a:hover, .suggest .on { background: var(--surface); }
 .suggest .t { font-weight: 700; font-size: .92rem; } .suggest .s { font-size: .78rem; color: var(--muted); }
 .suggest h4 { padding: 8px 10px 4px; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-.hdr-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.hdr-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+/* Éléments réservés à l'ordinateur : une vraie boîte flex, sinon les icônes se décalent verticalement. */
+.hdr-d { display: none; }
+@media (min-width: 900px) { .hdr-d { display: flex; align-items: center; } .hbtn.hdr-d { display: grid; } .hdr-actions { gap: 6px; } }
+.hdr .hbtn svg { display: block; }
+.hdr .langsw > .hbtn { height: 44px; border-radius: 999px; }
+.hdr .hbtn:active { transform: scale(.94); }
 @media (min-width: 900px) { .hdr-actions { margin-left: 0; } }
 .hbtn { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text); transition: background .15s; }
 .hbtn:hover { background: var(--surface); text-decoration: none; }
@@ -199,7 +205,7 @@
 .pimg picture { position: absolute; inset: 0; display: block; }
 .pimg picture img { width: 100%; height: 100%; object-fit: contain; transition: transform .6s var(--ease); }
 /* fond : la même photo, très floutée, pour combler les marges sans bande blanche */
-.pimg .pic-bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; transform: scale(1.3); filter: blur(22px) saturate(1.15); opacity: .55; }
+.pimg .pic-bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; transform: scale(1.3); filter: blur(26px) saturate(1.1) brightness(1.06); opacity: .38; }
 .pimg > .art { width: 100%; height: 100%; padding: 16% 14% 12%; transition: transform .6s var(--ease); }
 .pcard.is-out .pimg picture img, .pcard.is-out .pimg > .art { opacity: .55; filter: grayscale(.35); }
 .pcard .badges { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; gap: 5px; z-index: 2; align-items: flex-start; max-width: calc(100% - 64px); pointer-events: none; }
@@ -232,6 +238,10 @@
 /* Liste / filtres */
 .listing { display: grid; gap: 20px; }
 @media (min-width: 900px) { .listing { grid-template-columns: 260px 1fr; align-items: start; } }
+.price-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.price-row .input { min-height: 42px; padding: 0 10px; text-align: center; }
+.price-row .btn { grid-column: 1 / -1; width: 100%; }
+.price-hint { margin: 6px 2px 0; font-size: .74rem; color: var(--muted); }
 .filters { display: none; } @media (min-width: 900px) { .filters { display: block; position: sticky; top: 120px; } }
 .filter-box { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: grid; gap: 16px; }
 .filter-box h4 { font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 8px; }
@@ -259,6 +269,12 @@
 .cat-hero-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cat-hero-pic.is-icon { display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--cat), #8a2a3d); }
 @media (min-width: 700px) { .cat-hero { padding: 28px 32px; gap: 28px; } .cat-hero-pic { width: 150px; height: 150px; border-radius: 32px; } }
+/* Rayon avec photo : cadre propre, photo entière (jamais rognée), sans rotation ni autocollant. */
+.cat-hero-pic.photo { width: 112px; height: 112px; border-radius: 22px; background: #fff; border: 1px solid color-mix(in srgb, var(--cat) 16%, var(--border)); box-shadow: 0 16px 34px -18px rgba(40, 10, 18, .5); transform: none; animation: cat-photo .7s var(--ease) both .1s; }
+.cat-hero-pic.photo img { object-fit: contain; padding: 6px; }
+[data-theme='dark'] .cat-hero-pic.photo { background: #f4f1ee; }
+@media (min-width: 700px) { .cat-hero-pic.photo { width: 230px; height: 160px; border-radius: 26px; } .cat-hero-pic.photo img { padding: 10px; } }
+@keyframes cat-photo { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes cat-pic { from { opacity: 0; transform: rotate(-6deg) scale(.85); } to { opacity: 1; transform: rotate(3deg) scale(1); } }
 .cat-chips { margin-bottom: 14px; }
 .cat-chips .chip { border-color: var(--border); background: var(--bg); }
