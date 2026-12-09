@@ -218,6 +218,20 @@ table.table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 /* ───────── Formulaires compacts et modernes ───────── */
 .adm .btn:not(.btn-lg):not(.btn-icon) { min-height: 42px; padding: 0 16px; font-size: .9rem; }
 .adm .btn-sm { min-height: 34px; padding: 0 12px; font-size: .82rem; }
+/* Les boutons ronds (icône seule) gardent un padding nul : sinon l'icône disparaît. */
+.adm .btn-icon, .adm .btn-icon.btn-sm, .modal .btn-icon { padding: 0; }
+.adm .btn-icon { width: 44px; min-height: 44px; }
+.adm .btn-icon.btn-sm { width: 36px; min-height: 36px; }
+.btn-icon > svg { flex: none; }
+
+/* Photos du produit : vignette + barre d'actions toujours visible */
+.aph { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 18px; border: 1.5px solid var(--border); background: var(--bg); animation: pop-in .25s var(--ease) both; }
+.aph-pic { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--surface); }
+.aph-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.aph-pic .badge { position: absolute; top: 6px; left: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.aph-bar { display: flex; align-items: center; gap: 6px; }
+.aph-bar .grow { flex: 1; }
+.aph-replace { flex: 1; min-width: 0; }
 .adm .input, .adm .select { min-height: 42px; }
 .modal .btn-block { min-height: 44px; }
 .adm-main .stack > * + * { margin-top: 12px; }

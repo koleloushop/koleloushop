@@ -40,7 +40,10 @@
 .adm-main { padding: 16px 12px 40px; min-width: 0; }
 .adm-main > * { max-width: 1400px; margin-inline: auto; }
 .adm-main h1 { font-size: 1.45rem; }
-.adm-head { margin-bottom: 4px; }
+.adm-head { display: grid; gap: 8px; margin-bottom: 6px; }
+.adm-head h1 { line-height: 1.15; overflow-wrap: anywhere; }
+.adm-head .row-wrap { gap: 8px; }
+.adm-head > .spread { gap: 10px 12px; }
 .adm-burger { flex: none; }
 
 .adm-nav { display: flex; flex-direction: column; gap: 14px; }
@@ -79,6 +82,8 @@
 .adm-img.sel { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
 .adm-img .tick { position: absolute; top: 6px; left: 6px; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; }
 .adm-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.adm-gallery.photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 640px) { .adm-gallery.photos { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
 .adm-sticky-bar { position: sticky; bottom: 0; z-index: 30; display: flex; gap: 10px; justify-content: flex-end; padding: 12px; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--border); margin: 0 -12px; }
 .adm-drop { border: 2px dashed var(--border); border-radius: var(--radius); padding: 28px 16px; text-align: center; color: var(--muted); cursor: pointer; transition: .2s; }
 .adm-drop:hover, .adm-drop.over { border-color: var(--accent); background: var(--tint); color: var(--accent); }

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Passkey } from '@prisma/client';
 import {
   AuthenticationResponseJSON, AuthenticatorTransportFuture, generateAuthenticationOptions, generateRegistrationOptions,
@@ -60,7 +60,29 @@ export class PasskeysService {
   private rp() {
     const web = new URL(env().WEB_URL);
     const extra = (env().PASSKEY_ORIGINS ?? '').split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean);
-    return { id: env().PASSKEY_RP_ID || web.hostname, origins: [web.origin, ...extra] };
+    // Avec ou sans « www. » : les deux adresses d'un meme site sont acceptees (hors localhost et adresses IP).
+    const twin = /^(localhost|\d+\.\d+\.\d+\.\d+)$/.test(web.hostname) ? [] : [web.hostname.startsWith('www.') ? `${web.protocol}//${web.hostname.slice(4)}${web.port ? `:${web.port}` : ''}` : `${web.protocol}//www.${web.hostname}${web.port ? `:${web.port}` : ''}`];
+    return { id: env().PASSKEY_RP_ID || web.hostname, origins: [...new Set([web.origin, ...twin, ...extra])] };
+  }
+
+  private readonly log = new Logger('Passkeys');
+
+  /**
+   * Explique pourquoi une verification a echoue (journal du serveur) et, si la cause est l'adresse du site,
+   * renvoie un message precis : c'est de loin la cause la plus frequente en production.
+   */
+  private explain(response: { response?: { clientDataJSON?: string } }, err: unknown, rp: { id: string; origins: string[] }): BadRequestException | null {
+    let origin = '';
+    try { origin = String(JSON.parse(Buffer.from(String(response?.response?.clientDataJSON ?? ''), 'base64url').toString('utf8')).origin ?? ''); } catch { /* defi illisible */ }
+    this.log.warn(`Verification refusee : ${err instanceof Error ? err.message : String(err)} | adresse du navigateur=${origin || '?'} | adresses acceptees=${rp.origins.join(', ')} | rpID=${rp.id}`);
+    if (origin && !rp.origins.includes(origin))
+      return new BadRequestException({ code: 'PASSKEY_ORIGIN', message: `Adresse du site non autorisee pour les passkeys : ${origin}. Utilisez ${rp.origins[0]} ou ajoutez cette adresse dans PASSKEY_ORIGINS.` });
+    if (origin) {
+      let host = ''; try { host = new URL(origin).hostname; } catch { /* ignore */ }
+      if (host && host !== rp.id && !host.endsWith(`.${rp.id}`))
+        return new BadRequestException({ code: 'PASSKEY_RPID', message: `PASSKEY_RP_ID (${rp.id}) ne correspond pas au domaine ${host}.` });
+    }
+    return null;
   }
 
   private async saveChallenge(challenge: string, purpose: 'register' | 'login', userId?: string) {
@@ -107,8 +129,8 @@ export class PasskeysService {
     let result: Awaited<ReturnType<typeof verifyRegistrationResponse>>;
     try {
       result = await verifyRegistrationResponse({ response, expectedChallenge, expectedOrigin: rp.origins, expectedRPID: rp.id, requireUserVerification: true });
-    } catch {
-      throw failed();
+    } catch (err) {
+      throw this.explain(response, err, rp) ?? failed();
     }
     if (!result.verified || !result.registrationInfo) throw failed();
     const { credential, credentialDeviceType, credentialBackedUp, aaguid } = result.registrationInfo;
@@ -166,7 +188,8 @@ export class PasskeysService {
         response, expectedChallenge, expectedOrigin: rp.origins, expectedRPID: rp.id, requireUserVerification: true,
         credential: { id: key.credentialId, publicKey: new Uint8Array(key.publicKey), counter: key.counter, transports: key.transports as AuthenticatorTransportFuture[] },
       });
-    } catch {
+    } catch (err) {
+      this.explain(response, err, rp);
       throw refused();
     }
     if (!result.verified) throw refused();

@@ -367,4 +367,9 @@ export const HELP: Record<string, [string, string, string]> = {
     'A short text (up to 40 characters) written discreetly in the corner of photos when you choose “watermark” in the Photo studio.\n> Leave empty to use the shop name.',
     'Un court texte (40 caractères max) écrit discrètement dans le coin des photos quand vous choisissez « filigrane » dans le Studio photo.\n> Laissez vide pour utiliser le nom de la boutique.',
     'Un texto corto (40 caracteres) escrito discretamente en la esquina de las fotos al elegir «marca de agua» en el Estudio.\n> Déjelo vacío para usar el nombre de la tienda.'],
+  'adm.photo.replace': ['Replace', 'Remplacer', 'Reemplazar'],
+  'adm.photo.replaceTitle': ['Replace this photo', 'Remplacer cette photo', 'Reemplazar esta foto'],
+  'adm.photo.remove': ['Remove from product', 'Retirer du produit', 'Quitar del producto'],
+  'adm.photo.left': ['Move earlier', 'Déplacer avant', 'Mover antes'],
+  'adm.photo.right': ['Move later', 'Déplacer après', 'Mover después'],
 };

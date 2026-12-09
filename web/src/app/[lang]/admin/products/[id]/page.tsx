@@ -72,6 +72,7 @@ export default function ProductEditor() {
   const [sets, setSets] = useState<AttrSet[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [picker, setPicker] = useState(false);
+  const [replaceIdx, setReplaceIdx] = useState<number | null>(null);
   const [busy, setBusy] = useState('');
   const [trashAsk, setTrashAsk] = useState(false);
   const canWrite = can('catalog.write');
@@ -228,15 +229,20 @@ export default function ProductEditor() {
           <div className="card stack">
             <div className="spread"><div className="card-title" style={{ margin: 0 }}><Icon name="image" size={18} />{t('adm.products.photos')}<InfoTip topic="pPhotos" /></div><button className="btn btn-soft btn-sm" onClick={() => setPicker(true)}><Icon name="plus" size={15} />{t('adm.products.addPhotos')}</button></div>
             {media.length === 0 ? <p className="muted small">{t('adm.products.noPhotos')}</p> : (
-              <div className="adm-gallery">
-                {media.map((m, i) => { const src = mediaThumb(m, 200); return (
-                  <div key={m.id} className="adm-img" style={{ cursor: 'default' }}>
-                    {src && /* eslint-disable-next-line @next/next/no-img-element */ <img src={src} alt="" />}
-                    {i === 0 && <span className="badge badge-primary" style={{ position: 'absolute', top: 6, left: 6 }}>{t('adm.products.main')}</span>}
-                    <div className="row" style={{ position: 'absolute', bottom: 4, left: 4, right: 4, justifyContent: 'space-between' }}>
-                      <span className="row" style={{ gap: 2 }}><button className="btn btn-icon btn-sm" style={{ width: 28, minHeight: 28 }} onClick={() => moveMedia(i, -1)} aria-label="←" disabled={i === 0}><Icon name="back" size={13} /></button><button className="btn btn-icon btn-sm" style={{ width: 28, minHeight: 28 }} onClick={() => moveMedia(i, 1)} aria-label="→" disabled={i === media.length - 1}><Icon name="chev" size={13} /></button></span>
-                      <button className="btn btn-icon btn-sm btn-danger" style={{ width: 28, minHeight: 28 }} onClick={() => setMedia((s) => s.filter((x) => x.id !== m.id))} aria-label={t('common.remove')}><Icon name="x" size={13} /></button>
+              <div className="adm-gallery photos">
+                {media.map((m, i) => { const src = mediaThumb(m, 400); return (
+                  <div key={m.id} className="aph">
+                    <div className="aph-pic">
+                      {src && /* eslint-disable-next-line @next/next/no-img-element */ <img src={src} alt="" />}
+                      {i === 0 && <span className="badge badge-primary">{t('adm.products.main')}</span>}
                     </div>
+                    <div className="aph-bar">
+                      <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => moveMedia(i, -1)} aria-label={t('adm.photo.left')} title={t('adm.photo.left')} disabled={i === 0}><Icon name="back" size={16} /></button>
+                      <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => moveMedia(i, 1)} aria-label={t('adm.photo.right')} title={t('adm.photo.right')} disabled={i === media.length - 1}><Icon name="chev" size={16} /></button>
+                      <span className="grow" />
+                      <button type="button" className="btn btn-danger-soft btn-icon btn-sm" onClick={() => setMedia((s) => s.filter((x) => x.id !== m.id))} aria-label={t('adm.photo.remove')} title={t('adm.photo.remove')}><Icon name="trash" size={16} /></button>
+                    </div>
+                    <button type="button" className="btn btn-soft btn-sm aph-replace" onClick={() => setReplaceIdx(i)} title={t('adm.photo.replaceTitle')}><Icon name="camera" size={15} />{t('adm.photo.replace')}</button>
                   </div>
                 ); })}
               </div>
@@ -323,7 +329,13 @@ export default function ProductEditor() {
       </div>
 
       {canWrite && <div className="adm-sticky-bar"><Link className="btn btn-ghost" href={href('/admin/products')}>{t('common.cancel')}</Link><button className="btn" onClick={save} disabled={busy === 'save'}>{busy === 'save' ? <span className="spinner" /> : <><Icon name="check" size={17} />{t('common.save')}</>}</button></div>}
-      <MediaPicker open={picker} onClose={() => setPicker(false)} multiple selected={media.map((m) => m.id)} onPick={(items) => setMedia((s) => [...s, ...items.filter((i) => !s.some((x) => x.id === i.id))])} />
+      <MediaPicker open={picker || replaceIdx !== null} onClose={() => { setPicker(false); setReplaceIdx(null); }} multiple={replaceIdx === null} selected={replaceIdx === null ? media.map((m) => m.id) : []}
+        onPick={(items) => {
+          if (replaceIdx === null) { setMedia((s) => [...s, ...items.filter((i) => !s.some((x) => x.id === i.id))]); return; }
+          const it = items[0]; const idx = replaceIdx; if (!it) return;
+          // La nouvelle photo prend la place de l'ancienne (même position) ; si elle était déjà dans la liste, elle n'est pas dupliquée.
+          setMedia((s) => { const target = s[idx]; if (!target) return s; return s.map((x) => (x.id === target.id ? it : x)).filter((x, k, arr) => x.id !== it.id || arr.findIndex((y) => y.id === it.id) === k); });
+        }} />
       <ConfirmModal open={trashAsk} onClose={() => setTrashAsk(false)} onConfirm={async () => { await del(`/admin/products/${id}`); router.push(href('/admin/products')); }} danger title={t('adm.deleteTitle')} text={t('adm.products.trashText')} confirmLabel={t('adm.trash')} />
     </div>
   );
