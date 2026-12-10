@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import '@fontsource-variable/inter';
+import '@fontsource-variable/plus-jakarta-sans';
 import '@/styles/base.css';
 import '@/styles/components.css';
 import '@/styles/shop.css';

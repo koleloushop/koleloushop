@@ -35,7 +35,7 @@ const T: Record<string, { why: string; unsubscribe: string; shop: string; accoun
   },
 };
 
-const FONT = "Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const FONT = "'Plus Jakarta Sans',Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const TEXT = '#282C34';
 const MUTED = '#5A6270';
 const inline = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '<strong style="color:' + TEXT + '">$1</strong>');

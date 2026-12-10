@@ -12,11 +12,11 @@ type Palette = Record<string, string>;
 interface Tokens { light: Palette; dark: Palette; font?: string; radius?: number }
 interface Theme { id: string; name: string; tokens: Tokens; isPublished: boolean; publishedAt: string | null; updatedAt: string }
 const KEYS = ['primary', 'onPrimary', 'accent', 'gold', 'bg', 'surface', 'tint', 'text', 'textMuted', 'border'];
-const FONTS = [{ v: 'Inter', l: 'Inter' }, { v: 'system-ui', l: 'Système' }, { v: 'Georgia', l: 'Georgia (serif)' }];
+const FONTS = [{ v: 'Plus Jakarta Sans', l: 'Plus Jakarta Sans' }, { v: 'system-ui', l: 'Système' }, { v: 'Georgia', l: 'Georgia (serif)' }];
 const BLANK: Tokens = {
   light: { bg: '#FFFFFF', gold: '#8A6420', text: '#282C34', tint: '#F8ECEE', accent: '#531B24', border: '#E8E9ED', primary: '#531B24', surface: '#F7F7F9', onPrimary: '#FFFFFF', textMuted: '#5A6270' },
   dark: { bg: '#121014', gold: '#D9B36C', text: '#F4F1F3', tint: '#2A1A1F', accent: '#E8919F', border: '#2E2830', primary: '#8E3141', surface: '#1C181E', onPrimary: '#FFFFFF', textMuted: '#B7B0B8' },
-  font: 'Inter', radius: 16,
+  font: 'Plus Jakarta Sans', radius: 16,
 };
 
 /** Aperçu en direct : une mini-boutique habillée avec les couleurs choisies. */
@@ -24,7 +24,7 @@ function Preview({ tokens, mode }: { tokens: Tokens; mode: 'light' | 'dark' }) {
   const c = tokens[mode];
   const r = tokens.radius ?? 16;
   return (
-    <div style={{ background: c.bg, color: c.text, borderRadius: r + 4, border: `1px solid ${c.border}`, padding: 14, fontFamily: tokens.font || 'Inter', display: 'grid', gap: 10, overflow: 'hidden' }}>
+    <div style={{ background: c.bg, color: c.text, borderRadius: r + 4, border: `1px solid ${c.border}`, padding: 14, fontFamily: tokens.font && tokens.font !== 'Inter' ? tokens.font : 'Plus Jakarta Sans Variable', display: 'grid', gap: 10, overflow: 'hidden' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b style={{ color: c.primary }}>KoLelouShop</b><span style={{ fontSize: 12, color: c.textMuted }}>☰</span></div>
       <div style={{ background: c.tint, borderRadius: r, padding: 14 }}>
         <div style={{ fontWeight: 800, fontSize: 17 }}>Beauté & maison</div>
@@ -87,7 +87,7 @@ export default function AppearancePage() {
               <div className="stack" style={{ gap: 8 }}>
                 {KEYS.map((k) => <label key={k} className="spread" style={{ gap: 10 }}><span className="small"><b>{t(`adm.theme.c.${k}`)}</b></span><span className="row"><input className="input" style={{ width: 104, minHeight: 40 }} value={edit.tokens[mode][k] || ''} maxLength={9} onChange={(e) => setColor(mode, k, e.target.value)} /><input type="color" className="st-color" value={/^#[0-9A-Fa-f]{6}$/.test(edit.tokens[mode][k] || '') ? edit.tokens[mode][k] : '#000000'} onChange={(e) => setColor(mode, k, e.target.value)} /></span></label>)}
               </div>
-              <label className="field"><span>{t('adm.theme.font')}</span><select className="select" value={edit.tokens.font || 'Inter'} onChange={(e) => setEdit({ ...edit, tokens: { ...edit.tokens, font: e.target.value } })}>{FONTS.map((f) => <option key={f.v} value={f.v}>{f.l}</option>)}</select></label>
+              <label className="field"><span>{t('adm.theme.font')}</span><select className="select" value={(edit.tokens.font && edit.tokens.font !== 'Inter' ? edit.tokens.font : 'Plus Jakarta Sans')} onChange={(e) => setEdit({ ...edit, tokens: { ...edit.tokens, font: e.target.value } })}>{FONTS.map((f) => <option key={f.v} value={f.v}>{f.l}</option>)}</select></label>
               <label className="st-slider"><span className="spread small"><b>{t('adm.theme.radius')}</b><span className="muted">{edit.tokens.radius ?? 16}px</span></span><input type="range" min={0} max={28} value={edit.tokens.radius ?? 16} onChange={(e) => setEdit({ ...edit, tokens: { ...edit.tokens, radius: Number(e.target.value) } })} /></label>
             </div>
           </div>

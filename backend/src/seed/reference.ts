@@ -3,7 +3,7 @@ import { RateType } from '@prisma/client';
 export const THEME = {
   light: { bg: '#FFFFFF', surface: '#F7F7F9', text: '#282C34', textMuted: '#5A6270', border: '#E8E9ED', primary: '#531B24', onPrimary: '#FFFFFF', accent: '#531B24', tint: '#F8ECEE', gold: '#8A6420' },
   dark: { bg: '#121014', surface: '#1C181E', text: '#F4F1F3', textMuted: '#B7B0B8', border: '#2E2830', primary: '#8E3141', onPrimary: '#FFFFFF', accent: '#E8919F', tint: '#2A1A1F', gold: '#D9B36C' },
-  font: 'Inter',
+  font: 'Plus Jakarta Sans',
   radius: 16,
 };
 

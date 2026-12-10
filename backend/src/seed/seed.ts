@@ -71,6 +71,11 @@ export async function seed(app: INestApplicationContext, log: (m: string) => voi
     if (ret && !rv.address) await db.setting.update({ where: { key: 'returns' }, data: { value: json({ ...rv, address: SETTING_DEFAULTS.returns.value.address }) } });
   }
   for (const f of FEATURE_DEFAULTS) await db.featureFlag.upsert({ where: { key: f.key }, create: f, update: { label: f.label, version: f.version } });
+  // l'ancienne police par défaut (Inter) est remplacée par Plus Jakarta Sans sur les thèmes existants
+  for (const th of await db.theme.findMany()) {
+    const tk = (th.tokens ?? {}) as Record<string, unknown>;
+    if (tk.font === 'Inter') await db.theme.update({ where: { id: th.id }, data: { tokens: json({ ...tk, font: 'Plus Jakarta Sans' }) } });
+  }
   if (!(await db.theme.count())) await db.theme.create({ data: { name: 'Bordeaux', tokens: json(THEME), isPublished: true, publishedAt: new Date() } });
 
   // Modeles d'e-mails : creation au premier demarrage, puis mise a niveau des textes

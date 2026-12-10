@@ -9,6 +9,8 @@ const clean = (t: ThemeTokens): ThemeTokens => Object.fromEntries(Object.entries
 /** Les couleurs viennent du backend (Administration → Apparence) : rien n'est écrit en dur dans le site. */
 export function themeCss(theme: Theme): string {
   const radius = Math.max(0, Math.min(32, Number(theme.radius) || 16));
-  const font = String(theme.font || 'Inter').replace(/[^a-zA-Z0-9 ]/g, '');
-  return `:root{${vars(clean(theme.light))}--radius:${radius}px;--radius-sm:${Math.round(radius * 0.65)}px;--radius-lg:${Math.round(radius * 1.5)}px;${font !== 'Inter' ? `--font:'${font}','Inter Variable',system-ui,sans-serif;` : ''}}[data-theme='dark']{${vars(clean(theme.dark))}}`;
+  // « Inter » = ancienne police par défaut : elle est remplacée par Plus Jakarta Sans (police chargée du site)
+  const raw = String(theme.font || '').replace(/[^a-zA-Z0-9 -]/g, '');
+  const font = !raw || raw === 'Inter' ? 'Plus Jakarta Sans' : raw;
+  return `:root{${vars(clean(theme.light))}--radius:${radius}px;--radius-sm:${Math.round(radius * 0.65)}px;--radius-lg:${Math.round(radius * 1.5)}px;${font !== 'Plus Jakarta Sans' ? `--font:'${font}','Plus Jakarta Sans Variable',system-ui,sans-serif;` : ''}}[data-theme='dark']{${vars(clean(theme.dark))}}`;
 }
