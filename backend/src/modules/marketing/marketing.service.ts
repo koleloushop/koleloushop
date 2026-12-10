@@ -79,7 +79,7 @@ export class MarketingService implements OnModuleInit {
   }
 
   sample(variables: string[]) {
-    const values: Record<string, string> = { name: 'Maria', code: '482913', number: 'KL-1001', total: '$54.90', shipBy: 'Dec 9, 2026', carrier: 'USPS', tracking: '9400111899223857412345', newDate: 'Dec 15, 2026', amount: '$20.00', status: 'approved', note: '', subject: 'Question', message: 'Hello!', items: 'Shea butter', product: 'Shea butter', price: '$12.00', title: 'Holiday sale', button: 'Shop now', stock: '2', customer: 'Maria Lopez', from: 'Maria', reason: 'damaged', count: '3', numbers: 'KL-1001, KL-1002', date: 'Dec 6, 2026', orders: '5', sales: '$312.00', toShip: '2', products: 'Hair dryer', device: 'Chrome' };
+    const values: Record<string, string> = { name: 'Maria', code: '482913', number: 'KLS4829173', total: '$54.90', shipBy: 'Dec 9, 2026', carrier: 'USPS', tracking: '9400111899223857412345', newDate: 'Dec 15, 2026', amount: '$20.00', status: 'approved', note: '', subject: 'Question', message: 'Hello!', items: 'Shea butter', product: 'Shea butter', price: '$12.00', title: 'Holiday sale', button: 'Shop now', stock: '2', customer: 'Maria Lopez', from: 'Maria', reason: 'damaged', count: '3', numbers: 'KL-1001, KL-1002', date: 'Dec 6, 2026', orders: '5', sales: '$312.00', toShip: '2', products: 'Hair dryer', device: 'Chrome' };
     return Object.fromEntries(variables.map((v) => [v, values[v] ?? v]));
   }
 

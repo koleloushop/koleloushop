@@ -27,8 +27,14 @@ export default function Dashboard() {
   const { user, can } = useSession();
   const [days, setDays] = useState<'7' | '30' | '90'>('30');
   const [d, setD] = useState<Dash | null>(null);
+  const [err, setErr] = useState('');
+  const [tick, setTick] = useState(0);
 
-  useEffect(() => { setD(null); void get<Dash>('/admin/dashboard', { days }).then(setD).catch(() => undefined); }, [days]);
+  useEffect(() => {
+    setD(null); setErr('');
+    get<Dash>('/admin/dashboard', { days }).then(setD).catch((e) => setErr(e instanceof Error ? e.message : t('adm.loadError')));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [days, tick]);
 
   const max = Math.max(1, ...(d?.series.map((s) => s.cents) || [1]));
   const delta = d && d.previous.salesCents > 0 ? Math.round(((d.period.salesCents - d.previous.salesCents) / d.previous.salesCents) * 100) : null;
@@ -69,7 +75,7 @@ export default function Dashboard() {
         </nav>
       )}
 
-      {!d ? <div className="adm-stats">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 100 }} />)}</div> : (
+      {!d && err ? <div className="alert alert-danger"><Icon name="alert" size={18} /><span className="grow"><b>{t('adm.loadError')}</b><span className="small" style={{ display: 'block' }}>{err}</span></span><button className="btn btn-sm btn-ghost" onClick={() => setTick((n) => n + 1)}>{t('adm.retry')}</button></div> : !d ? <div className="adm-stats">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 100 }} />)}</div> : (
         <>
           <div className="adm-stats">
             <Stat icon="dollar" label={t('adm.dash.salesPeriod')} value={money(d.period.salesCents)} sub={delta !== null ? `${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)} % ${t('adm.dash.vsPrev')}` : undefined} tone={delta !== null && delta < 0 ? 'danger' : 'ok'} />

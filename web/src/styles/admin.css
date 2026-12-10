@@ -248,3 +248,10 @@ a.setup-row:hover { background: var(--tint); transform: translateX(2px); }
 .block-row-title { display: block; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .block-row-tools { flex: none; gap: 6px; }
 @media (max-width: 560px) { .block-row-tools { flex: 1 1 100%; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--border); } }
+
+/* Proposition (facultative) de double authentification */
+.tfa-tip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px; border-radius: var(--radius); background: var(--tint); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+.tfa-ic { width: 38px; height: 38px; border-radius: 12px; background: var(--bg); color: var(--accent); display: grid; place-items: center; flex: none; }
+.tfa-tip .grow { min-width: 0; flex: 1 1 160px; } .tfa-tip p { margin-top: 2px; }
+.tfa-act { display: flex; gap: 8px; margin-left: auto; }
+@media (max-width: 640px) { .tfa-act { width: 100%; } .tfa-act .btn { flex: 1; } }

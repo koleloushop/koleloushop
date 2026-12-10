@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AddressDto, cleanAddress, CleanAddress } from '../../common/address.dto';
@@ -143,7 +144,7 @@ export class CheckoutService {
     }));
     if (gift) items.push({ variant: { connect: { id: gift.id } }, productId: gift.productId, sku: gift.sku, name: pickTranslation(gift.product.translations, locale)?.name ?? gift.sku, options: json(gift.options), imageUrl: gift.imageUrl, quantity: 1, unitPriceCents: 0, costCents: gift.costCents, isGift: true, flags: {} });
 
-    const number = `KL-${await this.db.nextNumber('order', 1000)}`;
+    const number = await this.freeOrderNumber();
     const minutes = Number(c.who.checkout.reservationMinutes);
     const order = await this.db.$transaction(async (tx) => {
       const wanted = new Map<string, number>();
@@ -332,5 +333,14 @@ export class CheckoutService {
       }
     }
     return { status: (await this.db.order.findUniqueOrThrow({ where: { id: orderId } })).status };
+  }
+
+  /** Numero de commande : « KLS » + 7 chiffres aleatoires, colles (ex. KLS5356456). Unique : on retire un autre tirage s'il existe deja. */
+  private async freeOrderNumber(): Promise<string> {
+    for (let i = 0; i < 12; i++) {
+      const number = `KLS${randomInt(1_000_000, 10_000_000)}`;
+      if (!(await this.db.order.findUnique({ where: { number }, select: { id: true } }))) return number;
+    }
+    throw new ConflictException({ code: 'ORDER_NUMBER', message: 'Numero de commande indisponible, reessayez' });
   }
 }

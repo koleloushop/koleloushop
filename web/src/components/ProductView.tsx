@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { useCart } from '@/lib/cart';
 import { useSession } from '@/lib/session';
@@ -42,6 +42,16 @@ export function ProductView({ p, features }: { p: ProductDetail; features: Recor
   const [qty, setQty] = useState(1);
   const [img, setImg] = useState(0);
   const [busy, setBusy] = useState(false);
+  // la barre d'achat fixe n'apparaît que lorsque les boutons de la fiche sont hors écran (évite le doublon)
+  const buyRef = useRef<HTMLDivElement>(null);
+  const [stick, setStick] = useState(false);
+  useEffect(() => {
+    const el = buyRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setStick(!e.isIntersecting), { rootMargin: '0px 0px -120px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [p.id]);
 
   const variant: Variant | undefined = p.variants.find((v) => groups.every(([k]) => (v.options || {})[k] === sel[k])) || (groups.length === 0 ? p.variants[0] : undefined);
   const stock = variant?.available ?? 0;
@@ -127,24 +137,28 @@ export function ProductView({ p, features }: { p: ProductDetail; features: Recor
 
           {p.shipping.vacationMessage && <div className="alert alert-warn"><Icon name="info" size={18} />{p.shipping.vacationMessage}</div>}
 
-          {!out ? (
-            <div className="buybar">
-              <div className="qty">
-                <button aria-label="−" onClick={() => setQty(Math.max(1, qty - 1))}><Icon name="minus" size={16} /></button>
-                <output>{qty}</output>
-                <button aria-label="+" disabled={qty >= Math.min(stock, 20)} onClick={() => setQty(qty + 1)}><Icon name="plus" size={16} /></button>
-              </div>
-              <button className="btn btn-lg grow" disabled={busy || !variant} onClick={() => add()}>{busy ? <span className="spinner" /> : <><Icon name="bag" size={20} />{t('product.addToCart')}</>}</button>
-            </div>
-          ) : features.stock_alerts ? (
-            <button className="btn btn-lg btn-soft" onClick={notify}><Icon name="bell" size={20} />{t('product.notifyMe')}</button>
-          ) : null}
-          {!out && features.express_add !== false && <button className="btn btn-ghost" disabled={busy || !variant} onClick={() => add(true)}>{t('product.buyNow')}</button>}
+          <div className="buybox" ref={buyRef}>
+            {!out ? (
+              <>
+                <div className="buybar">
+                  <div className="qty">
+                    <button aria-label="−" onClick={() => setQty(Math.max(1, qty - 1))}><Icon name="minus" size={16} /></button>
+                    <output>{qty}</output>
+                    <button aria-label="+" disabled={qty >= Math.min(stock, 20)} onClick={() => setQty(qty + 1)}><Icon name="plus" size={16} /></button>
+                  </div>
+                  <button className="btn btn-lg grow" disabled={busy || !variant} onClick={() => add()}>{busy ? <span className="spinner" /> : <><Icon name="bag" size={19} />{t('product.addToCart')}</>}</button>
+                </div>
+                {features.express_add !== false && <button className="btn btn-soft btn-block" disabled={busy || !variant} onClick={() => add(true)}>{t('product.buyNow')}</button>}
+              </>
+            ) : features.stock_alerts ? (
+              <button className="btn btn-lg btn-soft btn-block" onClick={notify}><Icon name="bell" size={19} />{t('product.notifyMe')}</button>
+            ) : null}
+          </div>
 
           <div className="perks">
-            <div className="perk"><Icon name="truck" size={18} />{t('product.ships', { days: p.shipping.handlingDays })}</div>
-            <div className="perk"><Icon name="return" size={18} />{t('product.returns')}</div>
-            <div className="perk"><Icon name="shield" size={18} />{t('product.secure')}</div>
+            <div className="perk"><Icon name="truck" size={20} />{t('product.ships', { days: p.shipping.handlingDays })}</div>
+            <div className="perk"><Icon name="return" size={20} />{t('product.returns')}</div>
+            <div className="perk"><Icon name="shield" size={20} />{t('product.secure')}</div>
           </div>
           {flags.length > 0 && <div className="alert alert-warn"><Icon name="alert" size={18} />{flags.join(' · ')}</div>}
           {(p.warning || p.prop65) && <div className="alert alert-warn"><Icon name="alert" size={18} /><span><b>{t('product.prop65')}</b>{p.warning ? ` — ${p.warning}` : ''}</span></div>}
@@ -166,7 +180,7 @@ export function ProductView({ p, features }: { p: ProductDetail; features: Recor
       </div>
 
       {p.reviewsEnabled && <Reviews productId={p.id} productName={p.name} />}
-      {!out && <div className="sticky-buy"><div className="grow"><div className="price" style={{ fontSize: '1.15rem' }}>{money(price)}</div><div className="muted xs truncate">{p.name}</div></div><button className="btn" disabled={busy || !variant} onClick={() => add()}>{busy ? <span className="spinner" /> : t('product.addToCart')}</button></div>}
+      {!out && stick && <div className="sticky-buy"><div className="grow"><div className="price">{money(price)}</div><div className="muted xs truncate">{p.name}</div></div><button className="btn" disabled={busy || !variant} onClick={() => add()}>{busy ? <span className="spinner" /> : t('product.addToCart')}</button></div>}
     </>
   );
 }

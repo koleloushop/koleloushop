@@ -60,8 +60,8 @@ export class SessionsService {
     const session = await this.db.session.findFirst({ where: { OR: [{ tokenHash: hash }, { previousHash: hash }] }, include: { user: true } });
     if (!session || session.revokedAt || session.expiresAt < new Date() || session.user.status !== 'ACTIVE') throw fail();
     if (session.previousHash === hash) {
-      // deux onglets en meme temps : tolerance courte ; au-dela, le jeton a ete vole, on coupe la session
-      if (Date.now() - session.lastUsedAt.getTime() > 20_000) {
+      // deux onglets / un rechargement qui a perdu la reponse : tolerance de 2 minutes ; au-dela, le jeton a ete vole, on coupe la session
+      if (Date.now() - session.lastUsedAt.getTime() > 120_000) {
         await this.revoke(session.id);
         throw fail();
       }

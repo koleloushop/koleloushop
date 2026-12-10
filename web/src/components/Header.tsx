@@ -29,7 +29,7 @@ export function Header({ boot }: { boot: Bootstrap }) {
       <header className="hdr">
         <div className="container">
           <div className="hdr-main">
-            <button className="hbtn only-mobile" aria-label={t('nav.menu')} onClick={() => setMenu(true)}><Icon name="menu" size={24} /></button>
+            <button className="hbtn burger only-mobile" aria-label={t('nav.menu')} onClick={() => setMenu(true)}><Icon name="menu" size={26} stroke={2.2} /></button>
             <Link href={href('/')} className="logo" aria-label={s.store.name}>
               <Logo light={s.store.logoUrl} dark={s.store.logoDarkUrl} name={s.store.name} />
             </Link>

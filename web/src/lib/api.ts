@@ -46,21 +46,35 @@ function messageOf(body: unknown, fallback: string): { code: string; message: st
   return { code: 'ERROR', message: fallback };
 }
 
+/** true si le dernier échec de renouvellement venait du réseau / du serveur (et non d'une vraie session expirée). */
+export let lastRefreshTransient = false;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Renouvelle le jeton d'accès avec le cookie de session.
+ * Un 401 = session vraiment expirée. Tout le reste (serveur qui se réveille chez Render, coupure réseau, 5xx, 429)
+ * est réessayé plusieurs fois : on ne déconnecte JAMAIS quelqu'un pour un simple raté passager.
+ */
 export async function refreshSession(): Promise<string | null> {
   if (refreshing) return refreshing;
   refreshing = (async () => {
-    try {
-      const res = await fetch('/v1/auth/refresh', { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'kolelou-web', Accept: 'application/json' } });
-      if (!res.ok) { accessToken = null; return null; }
-      const data = (await res.json()) as { accessToken?: string };
-      accessToken = data.accessToken || null;
-      return accessToken;
-    } catch {
-      return null;
-    } finally {
-      setTimeout(() => { refreshing = null; }, 0);
+    const waits = [0, 800, 1800, 3500, 7000, 12000, 15000];
+    for (let i = 0; i < waits.length; i++) {
+      if (waits[i]) await sleep(waits[i]);
+      try {
+        const res = await fetch('/v1/auth/refresh', { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'X-Requested-With': 'kolelou-web', Accept: 'application/json' } });
+        if (res.ok) {
+          const data = (await res.json()) as { accessToken?: string };
+          accessToken = data.accessToken || null;
+          lastRefreshTransient = false;
+          return accessToken;
+        }
+        if (res.status === 401 || res.status === 403) { accessToken = null; lastRefreshTransient = false; return null; }
+      } catch { /* réseau coupé : on réessaie */ }
     }
-  })();
+    lastRefreshTransient = true;
+    return null;
+  })().finally(() => { setTimeout(() => { refreshing = null; }, 0); });
   return refreshing;
 }
 
@@ -103,7 +117,7 @@ export async function api<T = unknown>(path: string, o: RequestOptions = {}): Pr
   if (res.status === 401 && o.auth !== false) {
     const fresh = await refreshSession();
     if (fresh) res = await once(path, o, fresh);
-    else if (onSessionLost && accessToken === null) onSessionLost();
+    else if (onSessionLost && accessToken === null && !lastRefreshTransient) onSessionLost();
   }
   if (o.raw) return res as unknown as T;
   const text = await res.text();

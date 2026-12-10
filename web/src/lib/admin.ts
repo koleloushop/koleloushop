@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { get } from './api';
+import { useToast } from './toast';
 
 /** Texte d'un objet traduit {en,fr,es} ou d'une liste de traductions [{locale,name}] dans la langue demandée. */
 export function pick(v: unknown, locale: string, key = 'name'): string {
@@ -30,6 +31,7 @@ export function useAdminList<T>(path: string, params: Record<string, string | nu
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const seq = useRef(0);
+  const toast = useToast();
   const key = JSON.stringify(params);
   useEffect(() => { setPage(1); }, [key]);
   const load = useCallback(async () => {
@@ -40,7 +42,7 @@ export function useAdminList<T>(path: string, params: Record<string, string | nu
       if (Array.isArray(res)) setData({ items: res, total: res.length, page: 1, limit: res.length, pages: 1 });
       else setData(res);
       setError('');
-    } catch (e) { if (id === seq.current) { setError(e instanceof Error ? e.message : 'Error'); setData({ items: [], total: 0, page: 1, limit: 20, pages: 1 }); } }
+    } catch (e) { if (id === seq.current) { const m = e instanceof Error ? e.message : 'Error'; setError(m); toast.error(m); setData({ items: [], total: 0, page: 1, limit: 20, pages: 1 }); } }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, key, page, opts.limit, opts.paged]);
   useEffect(() => { void load(); }, [load]);

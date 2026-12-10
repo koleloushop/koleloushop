@@ -1,0 +1,121 @@
+/* ===== KoLelouShop — échelle compacte (chargée en dernier) =====
+   Objectif : un rendu serré et net sur mobile, proche d'une vraie appli (textes plus petits,
+   plus de vides inutiles), sans toucher au confort de saisie (champs ≥ 16 px = pas de zoom iOS). */
+
+/* --- Burger : toujours une vraie pastille visible (sans être écrasé par .only-mobile) --- */
+.hbtn.burger { display: grid; width: 46px; height: 46px; margin-left: -8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+.hbtn.burger:active { background: var(--tint); }
+@media (min-width: 900px) { .hbtn.burger { display: none !important; } }
+
+/* --- Carte produit : prix sur sa ligne, bouton dessous, plus de texte rogné --- */
+.pname, .pdesc, .pbrand, .pcard .stars, .pfoot { flex: none; }
+.pname { max-height: none; }
+.pfoot { flex-wrap: wrap; }
+.pfoot .price { flex: 1 1 auto; }
+.pfoot:has(.pbtn) { flex-direction: column; align-items: stretch; gap: 8px; }
+.pfoot:has(.pbtn) .pbtn { width: 100%; justify-content: center; height: 36px; }
+
+/* --- Fiche produit : barre d'achat, avantages en tuiles --- */
+.buybox { display: grid; gap: 8px; }
+.buybox:empty { display: none; }
+.buybar .qty { flex: none; }
+.perks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.perk { flex-direction: column; justify-content: flex-start; text-align: center; gap: 5px; padding: 10px 6px; border-radius: 12px; background: var(--surface); font-size: .72rem; line-height: 1.25; font-weight: 700; }
+.perk svg { color: var(--accent); }
+.sticky-buy .price { font-size: 1.05rem; font-weight: 800; line-height: 1.2; }
+.sticky-buy .btn { flex: none; }
+
+@media (max-width: 640px) {
+  html { font-size: 14.5px; }
+  :root { --header-h: 54px; --bottom-h: 58px; --radius: 14px; --radius-lg: 18px; --radius-sm: 9px; --gut: 14px; }
+
+  /* titres */
+  h1 { font-size: 1.32rem; line-height: 1.2; }
+  h2 { font-size: 1.1rem; }
+  h3 { font-size: .97rem; }
+  .eyebrow { font-size: .66rem; }
+  .small { font-size: .8rem; }
+  .xs { font-size: .7rem; }
+
+  /* espacements */
+  .section { padding: 16px 0; }
+  .section-head { margin-bottom: 10px; }
+  .stack > * + * { margin-top: 10px; }
+  hr { margin: 12px 0; }
+  .crumbs { padding: 8px 0 2px; font-size: .78rem; }
+  .card { padding: 12px; }
+  .card-flat { padding: 10px 12px; }
+  .card-title { font-size: .92rem; margin-bottom: 6px; }
+  .announce { font-size: .72rem; padding: 6px 10px; }
+  .hdr-main { gap: 6px; }
+  .hdr .logo img { height: 30px; }
+  .hdr-search-m { padding: 0 0 8px; }
+
+  /* boutons et champs */
+  .btn { min-height: 42px; padding: 0 16px; font-size: .88rem; }
+  .btn-sm { min-height: 34px; padding: 0 12px; font-size: .8rem; }
+  .btn-lg { min-height: 46px; padding: 0 20px; font-size: .94rem; }
+  .btn-icon { width: 40px; min-height: 40px; }
+  .btn-icon.btn-sm { width: 32px; min-height: 32px; }
+  .input, .select, .textarea { min-height: 42px; font-size: 16px; }
+  .textarea { min-height: 70px; }
+  .badge { font-size: .68rem; padding: 2px 8px; }
+  .alert { font-size: .82rem; padding: 9px 12px; gap: 8px; border-radius: 12px; }
+  .qty button { width: 36px; height: 36px; }
+  .opt-btn { padding: 7px 13px; font-size: .84rem; }
+  .acc-item > button { padding: 11px 0; font-size: .92rem; }
+  .acc-item .body { padding-bottom: 10px; }
+  .rich { line-height: 1.55; font-size: .92rem; }
+
+  /* accueil / vitrines */
+  .hero { padding: 22px 18px; min-height: 220px; }
+  .hero h1 { font-size: 1.7rem; margin: 6px 0 8px; }
+  .hero p { margin-bottom: 14px; font-size: .92rem; }
+  .cat-hero { padding: 14px; gap: 12px; margin: 2px 0 12px; }
+  .cat-hero-pic { width: 84px; height: 84px; }
+  .pgrid { gap: 10px; }
+  .pbody { padding: 9px 10px 11px; gap: 3px; }
+  .pbrand { font-size: .62rem; }
+  .pname { font-size: .84rem; }
+  .pdesc { font-size: .74rem; }
+  .pfoot { padding-top: 6px; }
+  .pfoot .price .now { font-size: .98rem; }
+  .pfoot .price s { font-size: .72rem; }
+  .pcard .tag { font-size: .64rem; padding: 3px 8px; }
+  .pcard .badges { top: 8px; left: 8px; }
+  .fav { width: 34px; height: 34px; top: 6px; right: 6px; }
+  .addbtn { width: 38px; height: 38px; }
+
+  /* fiche produit */
+  .pdp { gap: 12px; padding-top: 2px; }
+  .gallery { gap: 8px; }
+  .gallery .main { aspect-ratio: 1 / 1; max-height: 56vh; border-radius: var(--radius); }
+  .gallery .thumbs button { width: 52px; height: 52px; border-radius: 11px; }
+  .pdp-info { gap: 10px; }
+  .pdp-info h1 { font-size: 1.2rem; }
+  .pdp-price { font-size: 1.35rem; gap: 8px; }
+  .pdp-price s { font-size: .88rem; }
+  .opt-group .label { margin-bottom: 6px; font-size: .82rem; }
+  .perks { gap: 6px; }
+  .perk { padding: 8px 4px; font-size: .66rem; }
+  .sticky-buy { padding: 8px 14px; gap: 10px; }
+  .sticky-buy .btn { min-height: 40px; }
+
+  /* panier / paiement / compte */
+  .line { grid-template-columns: 64px 1fr; gap: 10px; padding: 10px 0; }
+  .line .thumb { width: 64px; height: 64px; }
+  .line .name { font-size: .88rem; }
+  .line .opts { font-size: .74rem; }
+  .shipbar { padding: 9px 12px; font-size: .8rem; }
+  .cart-page { gap: 14px; }
+  .co-page { padding-top: 8px; }
+  .co-title { font-size: 1.2rem; margin-bottom: 8px; }
+  .co-steps, .checkout { gap: 10px; }
+  .co-step { padding: 12px; gap: 8px; }
+  .bottom-nav a { font-size: .62rem; gap: 2px; }
+}
+
+@media (max-width: 380px) {
+  html { font-size: 14px; }
+  .pdp-info h1 { font-size: 1.12rem; }
+}

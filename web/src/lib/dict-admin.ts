@@ -1,5 +1,9 @@
 /** Administration — socle : navigation, tableau de bord, commandes, produits. [anglais, français, espagnol] */
 export const ADMIN: Record<string, [string, string, string]> = {
+  'adm.tfa.title': ['Protect your admin account', 'Protégez votre compte admin', 'Proteja su cuenta de administración'],
+  'adm.tfa.text': ['Add two-step verification: a code from your phone on top of your password. Optional, 2 minutes.', 'Ajoutez la double vérification : un code de votre téléphone en plus du mot de passe. Facultatif, 2 minutes.', 'Añada la verificación en dos pasos: un código de su teléfono además de la contraseña. Opcional, 2 minutos.'],
+  'adm.tfa.cta': ['Set it up', 'Activer', 'Activar'], 'adm.tfa.later': ['Not now', 'Plus tard', 'Más tarde'],
+  'adm.loadError': ['Could not load this data.', 'Impossible de charger ces données.', 'No se pudieron cargar los datos.'], 'adm.retry': ['Retry', 'Réessayer', 'Reintentar'],
   // Communs
   'adm.active': ['Active', 'Actif', 'Activo'], 'adm.inactive': ['Inactive', 'Inactif', 'Inactivo'],
   'adm.add': ['Add', 'Ajouter', 'Añadir'], 'adm.all': ['All', 'Tout', 'Todo'], 'adm.amount': ['Amount', 'Montant', 'Importe'],

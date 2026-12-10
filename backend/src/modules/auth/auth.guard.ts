@@ -2,7 +2,6 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Unauthor
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { AppRequest, AuthUser, IS_PUBLIC, OPTIONAL_AUTH, PERMISSIONS } from '../../common/decorators';
-import { env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export const hasPermissions = (owned: string[], required: string[]) => owned.includes('*') || required.every((p) => owned.includes(p));
@@ -28,10 +27,7 @@ export class AuthGuard implements CanActivate {
     req.user = user;
     if (!required) return true;
     if (!user.isStaff) throw new ForbiddenException('Reserve a l\'equipe');
-    if (env().ADMIN_2FA_REQUIRED) {
-      const me = await this.db.user.findUnique({ where: { id: user.id }, select: { twoFactorEnabledAt: true } });
-      if (!me?.twoFactorEnabledAt) throw new ForbiddenException({ code: 'TWO_FACTOR_SETUP_REQUIRED', message: 'Activez la double authentification' });
-    }
+    // La double authentification est proposée (bandeau dans l'admin) mais jamais imposée.
     if (!hasPermissions(user.permissions, required)) throw new ForbiddenException('Droit insuffisant');
     return true;
   }

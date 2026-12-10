@@ -37,6 +37,7 @@ const schema = z
     REFRESH_TOKEN_DAYS: z.coerce.number().default(30),
     ADMIN_EMAIL: z.string().email().default('admin@kolelou.shop'),
     ADMIN_PASSWORD: z.string().optional(),
+    /// Ancien reglage, ignore : la double authentification n'est plus obligatoire (simple proposition dans l'admin).
     ADMIN_2FA_REQUIRED: bool,
     /// Stockage : local ou s3 (AWS S3, Cloudflare R2...)
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
@@ -138,8 +139,7 @@ export function productionWarnings(e: Env = env()): string[] {
   if (e.STRIPE_SECRET_KEY?.includes('_test_')) out.push('Stripe en mode TEST : aucun vrai paiement ne sera encaisse.');
   if (e.PAYPAL_CLIENT_ID && e.PAYPAL_ENV !== 'live') out.push('PayPal en mode sandbox.');
   if (e.PAYMENT_SIMULATION === 'all') out.push('PAYMENT_SIMULATION=true : tout visiteur peut « payer » en simulation tant que Stripe/PayPal ne sont pas actifs (commandes marquées SIMULATION, à ne pas expédier).');
-  if (!e.ADMIN_2FA_REQUIRED) out.push('ADMIN_2FA_REQUIRED=false : la double authentification de l\'equipe est conseillee.');
-  if (!e.TURNSTILE_SECRET) out.push('TURNSTILE_SECRET absent : pas de captcha sur les formulaires publics.');
+    if (!e.TURNSTILE_SECRET) out.push('TURNSTILE_SECRET absent : pas de captcha sur les formulaires publics.');
   if (/localhost/.test(e.WEB_URL + e.API_URL)) out.push('WEB_URL / API_URL pointent encore vers localhost (liens des e-mails faux).');
   return out;
 }

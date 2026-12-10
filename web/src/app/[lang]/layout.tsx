@@ -6,6 +6,7 @@ import '@/styles/components.css';
 import '@/styles/shop.css';
 import '@/styles/account.css';
 import '@/styles/admin.css';
+import '@/styles/compact.css';
 import { resolveLocale, readTheme } from '@/lib/server';
 import { I18nProvider } from '@/lib/i18n';
 import { ThemeProvider } from '@/lib/theme';

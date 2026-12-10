@@ -124,6 +124,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       <aside className="adm-side"><div className="adm-side-scroll">{nav}</div>{me}</aside>
       {open && <><div className="scrim" onClick={() => setOpen(false)} /><div className="drawer left adm-drawer"><div className="drawer-head"><b>{boot.settings.store.name}</b><button className="btn btn-icon btn-sm btn-ghost" onClick={() => setOpen(false)} aria-label={t('common.close')}><Icon name="x" size={18} /></button></div><div className="drawer-body">{nav}<Link href={href('/')} className="adm-link" style={{ marginTop: 12 }}><Icon name="store" size={18} /><span>{t('adm.viewShop')}</span></Link></div>{me}</div></>}
       <main className="adm-main">
+        <TfaTip />
         <SearchBar />
         {children}
       </main>
@@ -150,6 +151,25 @@ function SearchBar() {
     <div className="adm-searchbar" ref={box}>
       <AdminSearch />
       <kbd className="adm-kbd hide-mobile" aria-hidden="true">/</kbd>
+    </div>
+  );
+}
+
+/** Simple proposition (jamais obligatoire) d'activer la double authentification ; masquée 14 jours après « Plus tard ». */
+function TfaTip() {
+  const { t, href } = useI18n();
+  const { user } = useSession();
+  const [hide, setHide] = useState(true);
+  useEffect(() => {
+    try { const at = Number(localStorage.getItem('kls_tfa_later') || 0); setHide(Date.now() - at < 14 * 86_400_000); } catch { setHide(false); }
+  }, []);
+  if (hide || !user || user.twoFactorEnabled) return null;
+  const later = () => { try { localStorage.setItem('kls_tfa_later', String(Date.now())); } catch { /* stockage indisponible */ } setHide(true); };
+  return (
+    <div className="tfa-tip rise" role="note">
+      <span className="tfa-ic"><Icon name="shield" size={20} /></span>
+      <div className="grow"><b>{t('adm.tfa.title')}</b><p className="muted small">{t('adm.tfa.text')}</p></div>
+      <div className="tfa-act"><Link href={`${href('/account/security')}`} className="btn btn-sm">{t('adm.tfa.cta')}</Link><button className="btn btn-ghost btn-sm" onClick={later}>{t('adm.tfa.later')}</button></div>
     </div>
   );
 }

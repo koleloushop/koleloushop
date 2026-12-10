@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, get, post, refreshSession, setAccessToken, setSessionLostHandler, getCartToken, setCartToken } from './api';
+import { api, get, post, refreshSession, lastRefreshTransient, setAccessToken, setSessionLostHandler, getCartToken, setCartToken } from './api';
 import type { User } from './types';
 import { saveLastLogin, type LoginMethod } from './last-login';
 
@@ -48,9 +48,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const t = hasMarker() ? await refreshSession() : null;
-      if (alive && t) await load();
-      else if (!t) setMarker(false);
+      // sur /admin et /account on tente toujours le renouvellement, même si le témoin a disparu (cookie effacé, autre sous-domaine…)
+      const t = hasMarker() || /^\/[a-z]{2}\/(admin|account)(\/|$)/.test(window.location.pathname) ? await refreshSession() : null;
+      if (alive && t) { setMarker(true); await load(); }
+      // le témoin n'est effacé que si la session est vraiment expirée (pas sur un raté réseau / serveur qui se réveille)
+      else if (!t && !lastRefreshTransient) setMarker(false);
       if (alive) setReady(true);
     })();
     setSessionLostHandler(() => setUser(null));
