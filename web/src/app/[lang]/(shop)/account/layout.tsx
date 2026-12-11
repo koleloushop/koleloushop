@@ -7,6 +7,7 @@ import { useSession } from '@/lib/session';
 import { useBootstrapClient } from '@/components/BootstrapContext';
 import { Icon } from '@/components/Icon';
 import { initials } from '@/lib/format';
+import { accountGroups } from '@/components/accountNav';
 
 /** Coque de l'espace client : protège l'accès, menu latéral sur ordinateur, onglets défilants sur mobile. */
 export default function AccountLayout({ children }: { children: ReactNode }) {
@@ -36,19 +37,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
 
   if (!ready || !user || staff) return <div className="container" style={{ paddingTop: 24 }}><div className="skeleton" style={{ height: 120, marginBottom: 14 }} /><div className="skeleton" style={{ height: 260 }} /></div>;
 
-  const items = [
-    { to: '/account', icon: 'home', label: t('acc.nav.home'), exact: true },
-    { to: '/account/orders', icon: 'bag', label: t('account.orders') },
-    { to: '/account/payments', icon: 'dollar', label: t('pay.tx.title') },
-    { to: '/account/returns', icon: 'return', label: t('account.returns') },
-    { to: '/account/messages', icon: 'chat', label: t('account.messages') },
-    { to: '/account/notifications', icon: 'bell', label: t('account.notifications'), badge: user.unreadNotifications || 0 },
-    { to: '/account/addresses', icon: 'pin', label: t('account.addresses') },
-    { to: '/account/profile', icon: 'user', label: t('account.profile') },
-    { to: '/account/security', icon: 'shield', label: t('account.security') },
-    ...(boot.features.loyalty ? [{ to: '/account/rewards', icon: 'gift', label: t('acc.nav.rewards') }] : []),
-    { to: '/account/privacy', icon: 'lock', label: t('acc.nav.privacy') },
-  ];
+  const groups = accountGroups(t, boot, user);
   const active = (to: string, exact?: boolean) => { const h = href(to); return exact ? path === h : path === h || path.startsWith(`${h}/`); };
 
   return (
@@ -59,11 +48,17 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
           <div style={{ minWidth: 0 }}><b className="truncate" style={{ display: 'block' }}>{user.firstName} {user.lastName}</b><span className="muted xs truncate" style={{ display: 'block' }}>{user.email}</span></div>
         </div>
         <nav className="acc-nav" aria-label={t('nav.account')}>
-          {items.map((i) => (
-            <Link key={i.to} href={href(i.to)} className={`acc-link ${active(i.to, i.exact) ? 'active' : ''}`} aria-current={active(i.to, i.exact) ? 'page' : undefined}>
-              <Icon name={i.icon} size={19} /><span>{i.label}</span>
-              {!!i.badge && <span className="acc-badge">{i.badge > 9 ? '9+' : i.badge}</span>}
-            </Link>
+          <Link href={href('/account')} className={`acc-link ${active('/account', true) ? 'active' : ''}`} aria-current={active('/account', true) ? 'page' : undefined}><Icon name="home" size={19} /><span>{t('acc.nav.home')}</span></Link>
+          {groups.map((g) => (
+            <div key={g.key} className="acc-grp" role="group" aria-label={g.title}>
+              <span className="acc-grp-title">{g.title}</span>
+              {g.items.map((i) => (
+                <Link key={i.to} href={href(i.to)} className={`acc-link ${active(i.to) ? 'active' : ''}`} aria-current={active(i.to) ? 'page' : undefined}>
+                  <Icon name={i.icon} size={19} /><span>{i.label}</span>
+                  {!!i.badge && <span className="acc-badge">{i.badge > 9 ? '9+' : i.badge}</span>}
+                </Link>
+              ))}
+            </div>
           ))}
           <button className="acc-link acc-out hide-mobile" onClick={async () => { await logout(); router.replace(href('/')); }}><Icon name="logout" size={19} /><span>{t('auth.signOut')}</span></button>
         </nav>

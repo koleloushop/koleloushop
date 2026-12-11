@@ -15,6 +15,7 @@ import { Reviews } from './Reviews';
 import { Questions } from './Questions';
 import { CompareTable } from './CompareTable';
 import { SizeGuide, parseGuide } from './SizeGuide';
+import { recordViewed } from '@/lib/recent';
 import type { ProductDetail, Variant } from '@/lib/types';
 
 function Accordion({ title, children, open: initial = false }: { title: string; children: React.ReactNode; open?: boolean }) {
@@ -56,6 +57,7 @@ export function ProductView({ p, features }: { p: ProductDetail; features: Recor
     io.observe(el);
     return () => io.disconnect();
   }, [p.id]);
+  useEffect(() => { recordViewed(p); }, [p]);
 
   const variant: Variant | undefined = p.variants.find((v) => groups.every(([k]) => (v.options || {})[k] === sel[k])) || (groups.length === 0 ? p.variants[0] : undefined);
   const stock = variant?.available ?? 0;

@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { get } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -18,6 +19,7 @@ export default function AccountHome() {
   const { user, logout } = useSession();
   const boot = useBootstrapClient();
   const wish = useWishlist();
+  const router = useRouter();
   const [orders, setOrders] = useState<Paged<CustomerOrder> | null>(null);
   const [convs, setConvs] = useState<{ id: string; status: string }[]>([]);
 
@@ -37,7 +39,9 @@ export default function AccountHome() {
     { to: '/account/addresses', icon: 'pin', title: t('account.addresses'), sub: t('acc.home.addressesSub') },
     { to: '/wishlist', icon: 'heart', title: t('nav.favorites'), sub: t('acc.home.wishlist', { n: wish.count }) },
     ...(boot.features.loyalty ? [{ to: '/account/rewards', icon: 'gift', title: t('acc.nav.rewards'), sub: t('acc.home.rewardsSub') }] : []),
+    { to: '/account/profile', icon: 'user', title: t('account.profile'), sub: t('pref.detailsSub') },
     { to: '/account/security', icon: 'shield', title: t('account.security'), sub: user.twoFactorEnabled ? t('acc.home.secured') : t('acc.home.secureMe') },
+    { to: '/account/preferences', icon: 'gear', title: t('acc.nav.prefs'), sub: t('menu.prefsSub') },
   ];
 
   return (
@@ -48,7 +52,10 @@ export default function AccountHome() {
           <h1>{t('acc.home.hello', { name: user.firstName })}</h1>
           <p className="muted">{t('acc.home.lead')}</p>
         </div>
-        <Icon name="sparkles" size={64} className="float acc-hero-ico" />
+        <div className="acc-hero-side">
+          <Icon name="sparkles" size={56} className="float acc-hero-ico" />
+          <button type="button" className="acc-hero-out" onClick={async () => { await logout(); router.replace(href('/')); }} aria-label={t('auth.signOut')}><Icon name="logout" size={16} /><span>{t('auth.signOut')}</span></button>
+        </div>
       </div>
 
       {!user.emailVerified && <div className="alert alert-warn"><Icon name="mail" size={18} /><span>{t('acc.home.verifyEmail')}</span></div>}
@@ -75,7 +82,6 @@ export default function AccountHome() {
         ))}
       </div>
 
-      <button className="acc-logout" onClick={() => void logout()}><Icon name="logout" size={18} />{t('auth.signOut')}</button>
     </div>
   );
 }

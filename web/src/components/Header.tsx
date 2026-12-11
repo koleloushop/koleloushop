@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 import { Logo } from './Logo';
 import { SearchBox } from './SearchBox';
 import { LangMenu } from './LangMenu';
+import { AccountMenu } from './AccountMenu';
 import { ThemeToggle } from './ThemeToggle';
 import { MobileMenu } from './MobileMenu';
 import type { Bootstrap } from '@/lib/types';
@@ -39,7 +40,7 @@ export function Header({ boot }: { boot: Bootstrap }) {
               <div className="hdr-d"><ThemeToggle /></div>
               {boot.features.wishlist && !user?.isStaff && <Link href={href('/wishlist')} className="hbtn hdr-d" aria-label={t('nav.favorites')} title={t('nav.favorites')}><Icon name="heart" size={22} /></Link>}
               {user?.isStaff && <Link href={href('/admin')} className="hbtn-admin"><Icon name="shield" size={17} />{t('bar.admin')}</Link>}
-              {!user?.isStaff && <Link href={href(user ? '/account' : '/login')} className="hbtn hdr-d" aria-label={t('nav.account')} title={t('nav.account')}><Icon name="user" size={22} /></Link>}
+              <AccountMenu />
               <button className="hbtn" aria-label={t('nav.cart')} onClick={() => setOpen(true)}>
                 <Icon name="bag" size={22} />
                 {count > 0 && <span key={count} className="count bump">{count > 99 ? '99+' : count}</span>}
