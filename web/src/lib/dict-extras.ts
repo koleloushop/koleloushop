@@ -173,4 +173,7 @@ export const EXTRAS: Record<string, [string, string, string]> = {
   'notif.cat.giftcard': ['Gift cards', 'Cartes cadeaux', 'Tarjetas regalo'],
   'notif.cat.other': ['Other', 'Autres', 'Otros'],
   'pref.notifAll': ['Switch the whole group on or off', 'Activer ou couper tout le groupe', 'Activar o desactivar todo el grupo'],
+  'acc.shop.title': ['Our products', 'Nos produits', 'Nuestros productos'],
+  'acc.shop.all': ['Whole shop', 'Toute la boutique', 'Toda la tienda'],
+  'acc.shop.cta': ['Shop', 'Boutique', 'Tienda'],
 };

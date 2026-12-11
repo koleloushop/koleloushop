@@ -20,7 +20,7 @@ export function MobileMenu({ boot, onClose }: { boot: Bootstrap; onClose: () => 
   const { user, logout } = useSession();
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(true);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -34,19 +34,11 @@ export function MobileMenu({ boot, onClose }: { boot: Bootstrap; onClose: () => 
   const staff = !!user?.isStaff;
   const customer = !!user && !staff;
   const groups = customer ? accountGroups(t, boot, user) : [];
-  const unread = user?.unreadNotifications || 0;
   const signOut = async () => { onClose(); await logout(); router.replace(href('/')); };
 
   // Aide : liens du pied de page + FAQ et contact, sans doublon
   const help = [...boot.menus.footer.map((m) => ({ href: m.href, label: m.label })), { href: '/faq', label: t('nav.faq') }, { href: '/contact', label: t('nav.contact') }]
     .filter((m, i, a) => a.findIndex((x) => x.href === m.href) === i);
-
-  const quick = [
-    { to: '/account/orders', icon: 'bag', label: t('home.q.orders') },
-    ...(boot.features.wishlist ? [{ to: '/wishlist', icon: 'heart', label: t('nav.favorites') }] : []),
-    { to: '/account/messages', icon: 'chat', label: t('account.messages') },
-    { to: '/account/notifications', icon: 'bell', label: t('account.notifications'), badge: unread },
-  ];
 
   return (
     <>
@@ -54,7 +46,7 @@ export function MobileMenu({ boot, onClose }: { boot: Bootstrap; onClose: () => 
       <aside className="drawer left mm" role="dialog" aria-modal="true" aria-label={t('nav.menu')} style={{ width: 'min(380px, 92vw)' }}>
         <div className="drawer-head">
           <Logo light={s.logoUrl} dark={s.logoDarkUrl} name={s.name} height={32} />
-          <button className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label={t('common.close')}><Icon name="x" size={18} /></button>
+          <button className="mm-close" onClick={onClose} aria-label={t('common.close')}><Icon name="x" size={22} /></button>
         </div>
 
         <div className="drawer-body col" style={{ gap: 6 }}>
@@ -84,14 +76,6 @@ export function MobileMenu({ boot, onClose }: { boot: Bootstrap; onClose: () => 
                 <span className="grow" style={{ minWidth: 0 }}><b className="truncate" style={{ display: 'block' }}>{user!.firstName} {user!.lastName}</b><span className="muted small truncate" style={{ display: 'block' }}>{user!.email}</span></span>
                 <span className="mm-user-go">{t('menu.seeAccount')}<Icon name="chev" size={15} /></span>
               </Link>
-              <div className="mm-quick">
-                {quick.map((q, i) => (
-                  <Link key={q.to} href={href(q.to)} onClick={onClose} className="mm-q rise" style={{ ['--i' as string]: i }}>
-                    <Icon name={q.icon} size={21} /><span>{q.label}</span>
-                    {!!q.badge && <i className="acc-badge">{q.badge > 9 ? '9+' : q.badge}</i>}
-                  </Link>
-                ))}
-              </div>
               <button type="button" className="mm-toggle" aria-expanded={more} onClick={() => setMore((v) => !v)}>
                 <Icon name="user" size={18} /><span className="grow">{t('menu.myAccount')}</span><Icon name={more ? 'up' : 'down'} size={18} />
               </button>
