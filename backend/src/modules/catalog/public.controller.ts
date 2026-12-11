@@ -34,6 +34,9 @@ export class CatalogController {
   @Public() @Get('products/by-ids')
   byIds(@Query('ids') ids: string, @Lang() lang: string) { return this.store.cardsByIds(String(ids ?? '').split(',').filter(Boolean).slice(0, 48), lang); }
 
+  @Public() @Get('products/:slug/compare')
+  compare(@Param('slug') slug: string, @Query('with') withIds: string, @Lang() lang: string) { return this.store.compare(slug, String(withIds ?? '').split(',').filter(Boolean).slice(0, 3), lang); }
+
   /** ?preview=1 : l'equipe voit un brouillon avant publication. */
   @OptionalAuth() @Get('products/:slug')
   product(@Param('slug') slug: string, @Lang() lang: string, @Query('preview') preview: string, @Req() req: AppRequest) {

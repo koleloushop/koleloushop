@@ -15,9 +15,10 @@ import { PageHead, StatusBadge } from '@/components/admin/ui';
 import { MediaPicker, mediaThumb, type MediaItem } from '@/components/admin/MediaPicker';
 import { RichText } from '@/components/admin/RichText';
 import { Dropdown, type DDOption } from '@/components/admin/Dropdown';
+import { VideoField } from '@/components/admin/VideoField';
 import { InfoTip, Lbl } from '@/components/admin/InfoTip';
 
-interface Tr { name: string; slug: string; shortDescription: string; description: string; warning: string; seoTitle: string; seoDescription: string; isAiDraft: boolean; sections: { title: string; body: string }[] }
+interface Tr { name: string; slug: string; shortDescription: string; description: string; warning: string; seoTitle: string; seoDescription: string; isAiDraft: boolean; sections: { title: string; body: string; kind?: string }[] }
 interface V { id?: string; sku: string; barcode: string; options: [string, string][]; price: string; compareAt: string; cost: string; weightGrams: string; lengthMm: string; widthMm: string; heightMm: string; isActive: boolean; trackStock: boolean; stock: string; lowStockAt: string; reserved?: number }
 interface Cat { id: string; parentId: string | null; translations: { locale: string; name: string }[] }
 interface AttrSet { id: string; key: string; name: Record<string, string>; attributes: { key: string; label: Record<string, string>; type: string; unit: string | null; options: string[]; requiredToPublish: boolean; translatable: boolean }[] }
@@ -84,7 +85,7 @@ export default function ProductEditor() {
   }, []);
 
   const apply = useCallback((d: Detail) => {
-    const next = Object.fromEntries(locales.map((l) => { const x = d.translations.find((y) => y.locale === l); return [l, x ? { ...blankTr(), ...x, warning: x.warning || '', seoTitle: x.seoTitle || '', seoDescription: x.seoDescription || '', sections: (x.sections as unknown as { title: string; body: string }[]) || [] } : blankTr()]; }));
+    const next = Object.fromEntries(locales.map((l) => { const x = d.translations.find((y) => y.locale === l); return [l, x ? { ...blankTr(), ...x, warning: x.warning || '', seoTitle: x.seoTitle || '', seoDescription: x.seoDescription || '', sections: (x.sections as unknown as { title: string; body: string; kind?: string }[]) || [] } : blankTr()]; }));
     initialTr.current = next; setTr(next);
     setVariants(d.variants.length ? d.variants.map((v) => ({
       id: v.id as string, sku: String(v.sku || ''), barcode: String(v.barcode || ''), options: Object.entries((v.options || {}) as Record<string, string>), price: fromCents(v.priceCents as number), compareAt: v.compareAtCents ? fromCents(v.compareAtCents as number) : '', cost: v.costCents ? fromCents(v.costCents as number) : '',
@@ -104,6 +105,31 @@ export default function ProductEditor() {
 
   const setT = (patchT: Partial<Tr>) => setTr((s) => ({ ...s, [lang]: { ...(s[lang] || blankTr()), ...patchT } }));
   const cur = tr[lang] || blankTr();
+  // « Points forts » : une ligne = une puce affichée sous le prix, façon fiche Amazon (stockés comme section spéciale).
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const unesc = (x: string) => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const pointsText = [...(cur.sections.find((x) => x.kind === 'highlights')?.body ?? '').matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => unesc(m[1])).join('\n');
+  const setPoints = (text: string) => {
+    const lines = text.split('\n').slice(0, 8);
+    const rest = cur.sections.filter((x) => x.kind !== 'highlights');
+    setT({ sections: lines.some((l) => l.trim()) ? [{ title: 'highlights', kind: 'highlights', body: `<ul>${lines.filter((l) => l.trim()).map((l) => `<li>${esc(l.trim())}</li>`).join('')}</ul>` }, ...rest] : rest });
+  };
+  // « Guide des quantités / tailles » : tableau texte « Nom | valeur | valeur » (1re ligne = colonnes), stocké comme section spéciale.
+  const gSec = cur.sections.find((x) => x.kind === 'guide');
+  const gObj = (() => { try { return gSec ? (JSON.parse(gSec.body) as { cols: string[]; rows: { label: string; cells: string[] }[]; note?: string }) : null; } catch { return null; } })();
+  const guideSaved = gObj ? [[t('guide.style'), ...gObj.cols].join(' | '), ...gObj.rows.map((r) => [r.label, ...r.cells].join(' | '))].join('\n') : '';
+  const [gDraft, setGDraft] = useState<Record<string, { text?: string; note?: string }>>({});
+  const gText = gDraft[lang]?.text ?? guideSaved;
+  const gNote = gDraft[lang]?.note ?? gObj?.note ?? '';
+  const setGuide = (text: string, note: string) => {
+    setGDraft((d) => ({ ...d, [lang]: { text, note } }));
+    const rows = text.split('\n').map((l) => l.split('|').map((c) => c.trim())).filter((l) => l.some(Boolean));
+    const rest = cur.sections.filter((x) => x.kind !== 'guide');
+    if (rows.length < 2 || rows[0].length < 2) return setT({ sections: rest });
+    const cols = rows[0].slice(1).filter(Boolean);
+    const body = JSON.stringify({ cols, rows: rows.slice(1).map((l) => ({ label: l[0], cells: cols.map((_, i) => l[i + 1] ?? '') })), note: note.trim() || undefined });
+    setT({ sections: [...rest.filter((x) => x.kind === 'highlights'), { title: gSec?.title || t('guide.title'), kind: 'guide', body }, ...rest.filter((x) => x.kind !== 'highlights')] });
+  };
   const setV = (i: number, p: Partial<V>) => setVariants((s) => s.map((v, j) => (j === i ? { ...v, ...p } : v)));
   const set = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
   const attrSet = sets.find((s) => s.id === f.attributeSetId);
@@ -209,10 +235,12 @@ export default function ProductEditor() {
             <div className="field"><label>{t('adm.products.name')} *</label><input className="input" value={cur.name} onChange={(e) => setT({ name: e.target.value })} maxLength={160} /></div>
             <div className="field"><label>{t('adm.products.short')}</label><input className="input" value={cur.shortDescription} onChange={(e) => setT({ shortDescription: e.target.value })} maxLength={400} /></div>
             <div className="field"><label>{t('adm.products.description')}</label><RichText key={lang} value={cur.description} onChange={(html) => setT({ description: html })} minHeight={160} /></div>
+            <div className="field"><label>{t('adm.products.points')}</label><textarea className="textarea" rows={5} value={pointsText} onChange={(e) => setPoints(e.target.value)} placeholder={t('adm.products.pointsHint')} /><span className="muted xs">{t('adm.products.pointsNote')}</span></div>
+            <div className="field"><label>{t('adm.products.guide')}</label><textarea className="textarea" rows={5} value={gText} onChange={(e) => setGuide(e.target.value, gNote)} placeholder={'Style | 18" | 24"\nBox braids | 5 | 7'} style={{ fontFamily: 'ui-monospace, monospace', fontSize: '.85rem' }} /><input className="input" style={{ marginTop: 6 }} value={gNote} maxLength={300} onChange={(e) => setGuide(gText, e.target.value)} placeholder={t('adm.products.guideNote')} /><span className="muted xs">{t('adm.products.guideHint')}</span></div>
             <div className="field"><Lbl help="pWarning">{t('adm.products.warning')}</Lbl><input className="input" value={cur.warning} onChange={(e) => setT({ warning: e.target.value })} placeholder={t('adm.products.warningHint')} /></div>
             <details><summary className="small row" style={{ cursor: 'pointer', fontWeight: 700 }}>{t('adm.products.sections')}<InfoTip topic="pSections" /></summary>
               <div className="stack" style={{ marginTop: 8 }}>
-                {cur.sections.map((s, i) => <div key={i} className="card-flat col"><div className="row"><input className="input" value={s.title} placeholder={t('adm.products.sectionTitle')} onChange={(e) => setT({ sections: cur.sections.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} /><button className="btn btn-icon btn-sm btn-danger-soft" onClick={() => setT({ sections: cur.sections.filter((_, j) => j !== i) })} aria-label={t('common.delete')}><Icon name="trash" size={14} /></button></div><textarea className="textarea" rows={3} value={s.body} onChange={(e) => setT({ sections: cur.sections.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)) })} /></div>)}
+                {cur.sections.map((s, i) => s.kind === 'highlights' || s.kind === 'guide' ? null : <div key={i} className="card-flat col"><div className="row"><input className="input" value={s.title} placeholder={t('adm.products.sectionTitle')} onChange={(e) => setT({ sections: cur.sections.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} /><button className="btn btn-icon btn-sm btn-danger-soft" onClick={() => setT({ sections: cur.sections.filter((_, j) => j !== i) })} aria-label={t('common.delete')}><Icon name="trash" size={14} /></button></div><textarea className="textarea" rows={3} value={s.body} onChange={(e) => setT({ sections: cur.sections.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)) })} /></div>)}
                 <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setT({ sections: [...cur.sections, { title: '', body: '' }] })}><Icon name="plus" size={14} />{t('adm.products.addSection')}</button>
               </div>
             </details>
@@ -321,7 +349,7 @@ export default function ProductEditor() {
               <div className="fold-body">
                 <div className="field"><label>{t('adm.products.manufacturer')}</label><input className="input" value={f.manufacturer} onChange={fieldChange('manufacturer')} /></div>
                 <div className="field"><Lbl help="pHandling">{t('adm.products.handling')}</Lbl><input className="input" type="number" min="0" value={f.handlingDays} onChange={fieldChange('handlingDays')} placeholder={t('adm.products.handlingHint')} /></div>
-                <div className="field"><Lbl help="pVideo">{t('adm.products.video')}</Lbl><input className="input" type="url" value={f.videoUrl} onChange={fieldChange('videoUrl')} placeholder="https://" /></div>
+                <div className="field"><Lbl help="pVideo">{t('adm.products.video')}</Lbl><VideoField value={f.videoUrl} onChange={(v) => set({ videoUrl: v })} /></div>
               </div>
             </details>
           </div>

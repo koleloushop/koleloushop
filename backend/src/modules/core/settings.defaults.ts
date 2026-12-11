@@ -37,6 +37,7 @@ export const FEATURE_DEFAULTS: { key: string; enabled: boolean; label: string; v
   { key: 'auto_clearance', enabled: true, label: 'Destockage des dates courtes', version: 'V1' },
   { key: 'abandoned_cart', enabled: false, label: 'Relance de panier abandonne', version: 'V1.5' },
   { key: 'reviews', enabled: false, label: 'Avis verifies', version: 'V1.5' },
+  { key: 'questions', enabled: true, label: 'Questions et reponses sur les fiches', version: 'V1' },
   { key: 'loyalty', enabled: false, label: 'Fidelite et parrainage', version: 'V1.5' },
   { key: 'gift_cards', enabled: false, label: 'Cartes cadeaux', version: 'V1.5' },
   { key: 'merchant_feed', enabled: false, label: 'Flux Google, Meta et TikTok', version: 'V1.5' },

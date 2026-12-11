@@ -72,6 +72,9 @@ model User {
   preferences       NotificationPreference[]
   conversations     Conversation[]
   reviews           Review[]
+  reviewVotes       ReviewVote[]
+  questions         ProductQuestion[]
+  answers           ProductAnswer[]
   loyalty           LoyaltyEntry[]
   returns           ReturnRequest[]
 
@@ -497,6 +500,7 @@ model Product {
   relatedFrom  ProductRelation[]    @relation("RelationTo")
   wishlist     WishlistItem[]
   reviews      Review[]
+  questions    ProductQuestion[]
 
   @@index([status, deletedAt])
   @@index([brandId])
@@ -1279,12 +1283,58 @@ model Review {
   status           String   @default("pending")
   moderationReason String?
   reply            String?
+  /// Nombre de personnes qui ont trouve l'avis utile
+  helpfulCount     Int      @default(0)
   createdAt        DateTime @default(now())
   product          Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes            ReviewVote[]
 
   @@unique([productId, userId])
   @@index([status])
+}
+
+/// « Avis utile » : un vote par client et par avis
+model ReviewVote {
+  reviewId  String
+  userId    String
+  createdAt DateTime @default(now())
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, userId])
+}
+
+/// Questions et reponses publiques sur une fiche produit
+model ProductQuestion {
+  id        String   @id @default(cuid())
+  productId String
+  userId    String
+  body      String
+  /// pending | approved | rejected
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers   ProductAnswer[]
+
+  @@index([productId, status])
+  @@index([status])
+}
+
+model ProductAnswer {
+  id         String   @id @default(cuid())
+  questionId String
+  userId     String
+  body       String
+  /// Reponse de l'equipe (badge « Vendeur »)
+  isStaff    Boolean  @default(false)
+  status     String   @default("pending")
+  createdAt  DateTime @default(now())
+  question   ProductQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, status])
 }
 
 model WishlistItem {

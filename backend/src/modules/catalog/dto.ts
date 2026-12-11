@@ -26,7 +26,7 @@ export class TranslationDto {
 
 export class ProductTranslationDto extends TranslationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(400) shortDescription?: string;
-  @ApiPropertyOptional() @IsOptional() @IsArray() @ArrayMaxSize(12) sections?: { title: string; body: string }[];
+  @ApiPropertyOptional() @IsOptional() @IsArray() @ArrayMaxSize(12) sections?: { title: string; body: string; kind?: string }[];
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) warning?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(160) seoTitle?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(320) seoDescription?: string;

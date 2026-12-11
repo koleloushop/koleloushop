@@ -27,7 +27,7 @@ function Invite() {
     } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
   };
   return (
-    <AuthCard title={t('adm.invite.title')} subtitle={t('adm.invite.sub')}>
+    <AuthCard solo title={t('adm.invite.title')} subtitle={t('adm.invite.sub')}>
       <form className="col" onSubmit={submit}>
         <div className="field"><label>{t('auth.email')}</label><input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <CodeInput value={code} onChange={setCode} />

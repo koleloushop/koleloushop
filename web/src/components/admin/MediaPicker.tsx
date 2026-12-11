@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorText } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useToast } from '@/lib/toast';
+import { compressImage } from '@/lib/compress-image';
 import { fileUrl } from '@/lib/format';
 import { Icon } from '../Icon';
 import { InfoTip } from './InfoTip';
@@ -42,7 +43,7 @@ export function MediaPicker({ open, onClose, onPick, multiple, selected = [] }: 
     const queue = Array.from(files);
     const worker = async () => {
       for (let file = queue.shift(); file; file = queue.shift()) {
-        try { const form = new FormData(); form.append('file', file); await api('/admin/media', { method: 'POST', form, query: { auto: auto ? 1 : undefined } }); setPage(1); void load(); } catch (e) { toast.error(errorText(e)); }
+        try { const form = new FormData(); form.append('file', await compressImage(file)); await api('/admin/media', { method: 'POST', form, query: { auto: auto ? 1 : undefined } }); setPage(1); void load(); } catch (e) { toast.error(errorText(e)); }
       }
     };
     await Promise.all([worker(), worker()]);

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { slugify } from '../common/i18n';
 import { json } from '../common/json';
 import { ProductsService } from '../modules/catalog/products.service';
+import { SearchService } from '../modules/catalog/search.service';
+import { applyFiches } from './fiches';
 import { InventoryService } from '../modules/inventory/inventory.service';
 import { MediaService } from '../modules/media/media.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -205,6 +207,8 @@ async function main() {
       if (d.photos[0] === 'dasma-baume') await inventory.receive({ variantId: p.variants[0].id, code: 'LOT-DEMO', quantity: 6, expiresAt: new Date(Date.now() + 60 * 86_400_000).toISOString() }, admin.id);
       console.log(`  ✓ ${d.names[0]}`);
     }
+    const fiches = await applyFiches(db, app.get(SearchService));
+    console.log(`${fiches.updated} fiche(s) produit completee(s) (description, points forts, utilisation, SEO).`);
     console.log(`${DEMO.length} produits de demonstration publies, avec photos.`);
   } finally {
     await app.close();

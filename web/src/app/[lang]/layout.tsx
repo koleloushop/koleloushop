@@ -15,6 +15,8 @@ import { SessionProvider } from '@/lib/session';
 import { CartProvider } from '@/lib/cart';
 import { WishlistProvider } from '@/lib/wishlist';
 import { ApiLocale } from '@/components/ApiLocale';
+import { PwaProvider } from '@/lib/pwa';
+import { Resilience } from '@/components/Resilience';
 import { BootstrapProvider } from '@/components/BootstrapContext';
 import { themeCss } from '@/lib/theme-css';
 import { SITE_URL } from '@/lib/config';
@@ -59,7 +61,8 @@ export default async function RootLayout({ children, params }: { children: React
             <ToastProvider>
               <SessionProvider>
                 <ApiLocale locale={lang} />
-                <BootstrapProvider boot={boot}><WishlistProvider><CartProvider>{children}</CartProvider></WishlistProvider></BootstrapProvider>
+                <Resilience />
+                <PwaProvider><BootstrapProvider boot={boot}><WishlistProvider><CartProvider>{children}</CartProvider></WishlistProvider></BootstrapProvider></PwaProvider>
               </SessionProvider>
             </ToastProvider>
           </ThemeProvider>

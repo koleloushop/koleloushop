@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Logo } from './Logo';
 import { Newsletter } from './Newsletter';
+import { InstallButton } from './InstallPrompt';
 import type { Bootstrap } from '@/lib/types';
 import type { TFn } from '@/lib/translate';
 
@@ -38,6 +39,7 @@ export function Footer({ boot, lang, t }: { boot: Bootstrap; lang: string; t: TF
             <h4 style={{ margin: 0 }}>{t('footer.newsletter')}</h4>
             <Newsletter />
             <p className="hint">{t('footer.newsletterNote')}</p>
+            <InstallButton />
           </div>
         </div>
         <div className="legal">

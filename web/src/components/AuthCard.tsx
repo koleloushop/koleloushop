@@ -10,12 +10,12 @@ import { useI18n } from '@/lib/i18n';
  * Mobile : pas de carte ni de logo en double (l'en-tête l'affiche déjà), une pastille animée,
  * tout tient dans l'écran sans défiler. Ordinateur : carte flottante avec le logo.
  */
-export function AuthCard({ title, subtitle, icon = 'user', children }: { title: string; subtitle?: string; icon?: string; children: ReactNode }) {
+export function AuthCard({ title, subtitle, icon = 'user', solo = false, children }: { title: string; subtitle?: string; icon?: string; /** page sans en-tête de boutique (administration) : le logo reste affiché sur mobile */ solo?: boolean; children: ReactNode }) {
   const boot = useBootstrapClient();
   const s = boot.settings.store;
   return (
     <div className="container">
-      <div className="auth-wrap">
+      <div className={`auth-wrap ${solo ? 'auth-solo' : ''}`}>
         <div className="auth-glow" aria-hidden="true" />
         <div className="auth-card">
           <div className="auth-logo"><Logo light={s.logoUrl} dark={s.logoDarkUrl} name={s.name} height={38} /></div>

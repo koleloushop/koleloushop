@@ -7,6 +7,7 @@ import { BottomNav } from '@/components/BottomNav';
 import { CartDrawer } from '@/components/CartDrawer';
 import { CookieBanner } from '@/components/CookieBanner';
 import { AdminBar } from '@/components/AdminBar';
+import { InstallPrompt } from '@/components/InstallPrompt';
 
 /** Coque de la boutique : en-tête, navigation du bas (mobile), panier latéral, pied de page. */
 export default async function ShopLayout({ children, params }: { children: ReactNode; params: Promise<{ lang: string }> }) {
@@ -22,6 +23,7 @@ export default async function ShopLayout({ children, params }: { children: React
       <BottomNav />
       <CartDrawer />
       <CookieBanner />
+      <InstallPrompt />
     </div>
   );
 }

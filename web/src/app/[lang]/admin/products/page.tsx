@@ -5,6 +5,7 @@ import { api, download, errorText, get, post } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useToast } from '@/lib/toast';
+import { compressImage } from '@/lib/compress-image';
 import { pick, useAdminList } from '@/lib/admin';
 import { fileUrl } from '@/lib/format';
 import { Icon } from '@/components/Icon';
@@ -126,7 +127,7 @@ function ExpressModal({ open, onClose, onCreated }: { open: boolean; onClose: ()
     try {
       let mediaId: string | undefined;
       if (file) {
-        const form = new FormData(); form.append('file', file);
+        const form = new FormData(); form.append('file', await compressImage(file));
         const m = await api<{ id: string }>('/admin/media', { method: 'POST', form, query: { auto: 1 } });
         mediaId = m.id;
         for (let i = 0; i < 20; i++) { const cur = await get<{ status: string }>(`/admin/media/${mediaId}`); if (cur.status === 'READY') break; await new Promise((r) => setTimeout(r, 1500)); }

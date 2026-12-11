@@ -1,9 +1,9 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsObject, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { Response } from 'express';
 import { AuthUser, Can, CurrentUser } from '../../common/decorators';
 import { slugify } from '../../common/i18n';
@@ -13,6 +13,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../core/storage.service';
 import { MAX_UPLOAD, MediaService } from './media.service';
 import { RecipeDto } from './recipe';
+import { VIDEO_CHUNK_MAX_BYTES, VIDEO_MAX_BYTES, VIDEO_MIME, VideoUploadService } from './video-upload.service';
 
 export const UploadFile = () => FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD, files: 1 } });
 
@@ -40,6 +41,15 @@ class FrameDto {
   @ApiPropertyOptional() @IsOptional() @IsObject() config?: Record<string, string>;
   @ApiPropertyOptional() @IsOptional() isActive?: boolean;
 }
+/** Un morceau d'une vidéo envoyée en plusieurs fois (multipart : champ « chunk ») */
+class VideoChunkDto {
+  @Matches(/^[a-z0-9-]{8,64}$/) uploadId!: string;
+  @Type(() => Number) @IsInt() @Min(0) index!: number;
+  @Type(() => Number) @IsInt() @Min(1) @Max(Math.ceil(VIDEO_MAX_BYTES / VIDEO_CHUNK_MAX_BYTES)) total!: number;
+  @IsString() @MaxLength(200) name!: string;
+  @IsIn(Object.keys(VIDEO_MIME)) mimeType!: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(VIDEO_MAX_BYTES) size!: number;
+}
 class PhotoQuery {
   @IsIn(['return', 'review', 'message']) kind: 'return' | 'review' | 'message';
 }
@@ -48,7 +58,7 @@ class PhotoQuery {
 @ApiBearerAuth()
 @Controller('admin/media')
 export class MediaController {
-  constructor(private readonly media: MediaService, private readonly db: PrismaService, private readonly storage: StorageService) {}
+  constructor(private readonly media: MediaService, private readonly db: PrismaService, private readonly storage: StorageService, private readonly videos: VideoUploadService) {}
 
   @Can('media.manage') @Get()
   list(@Query() q: PageQuery, @Query('folderId') folderId?: string, @Query('trash') trash?: string, @Query('unused') unused?: string) {
@@ -62,6 +72,12 @@ export class MediaController {
     const recipe: RecipeDto | undefined = auto ? { removeBackground: true, background: { type: 'white' }, adjust: { auto: true }, shadow: true, aspect: '1:1', padding: 9 } : undefined;
     return this.media.upload(file, u.id, { folderId, recipe, background: true });
   }
+
+  /** Vidéo (accueil, fiche produit…) envoyée par morceaux de 4 Mo ; le dernier morceau renvoie l'URL publique. */
+  @Can('media.manage') @Post('videos/chunk') @HttpCode(200)
+  @Throttle({ default: { limit: 400, ttl: 60_000 } })
+  @ApiConsumes('multipart/form-data') @UseInterceptors(FileInterceptor('chunk', { limits: { fileSize: VIDEO_CHUNK_MAX_BYTES, files: 1 } }))
+  uploadVideoChunk(@UploadedFile() chunk: Express.Multer.File, @Body() dto: VideoChunkDto) { return this.videos.receiveChunk(chunk, dto); }
 
   @Can('media.manage') @Post('process')
   process(@Body() dto: ProcessDto, @CurrentUser() u: AuthUser) { return this.media.apply(dto.mediaIds, dto.recipe, u.id); }

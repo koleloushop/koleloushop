@@ -57,7 +57,7 @@ export interface Variant {
 }
 
 export interface ProductDetail extends ProductCard {
-  description: string; sections: { title: string; body: string }[]; warning: string | null; videoUrl: string | null;
+  description: string; sections: { title: string; body: string; kind?: string }[]; warning: string | null; videoUrl: string | null;
   seoTitle: string; seoDescription: string; alternates: Record<string, string>;
   images: MediaImage[]; categoryIds: Id[];
   variants: Variant[];

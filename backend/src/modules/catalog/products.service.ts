@@ -12,6 +12,26 @@ import { SearchService } from './search.service';
 export const clean = (html: string) =>
   sanitizeHtml(html, { allowedTags: ['p', 'br', 'strong', 'em', 'u', 'ul', 'ol', 'li', 'h2', 'h3', 'a', 'blockquote'], allowedAttributes: { a: ['href', 'target', 'rel'] }, allowedSchemes: ['https', 'mailto'] });
 
+const txt = (v: unknown, max: number) => String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** Guide des tailles / quantites : { cols: ['18"', '24"'], rows: [{ label: 'Box braids', cells: ['4', '6'] }], note } — rebati champ par champ. */
+export function cleanGuide(body: string): string | null {
+  try {
+    const g = JSON.parse(body) as { cols?: unknown[]; rows?: { label?: unknown; cells?: unknown[] }[]; note?: unknown };
+    const cols = (Array.isArray(g.cols) ? g.cols : []).slice(0, 8).map((c) => txt(c, 24)).filter(Boolean);
+    const rows = (Array.isArray(g.rows) ? g.rows : []).slice(0, 14).map((r) => ({ label: txt(r.label, 60), cells: cols.map((_, i) => txt(Array.isArray(r.cells) ? r.cells[i] : '', 24)) })).filter((r) => r.label);
+    if (!cols.length || !rows.length) return null;
+    return JSON.stringify({ cols, rows, ...(txt(g.note, 300) ? { note: txt(g.note, 300) } : {}) });
+  } catch { return null; }
+}
+
+/** Une section de fiche : texte riche, « points forts » ou guide structure. */
+export function cleanSection(s: { title?: unknown; body?: unknown; kind?: string }): { title: string; body: string; kind?: string }[] {
+  const title = String(s.title ?? '').slice(0, 120);
+  if (s.kind === 'guide') { const body = cleanGuide(String(s.body ?? '')); return body ? [{ title, body, kind: 'guide' }] : []; }
+  return [{ title, body: clean(String(s.body ?? '')), ...(s.kind === 'highlights' ? { kind: 'highlights' } : {}) }];
+}
+
 export const newSku = () => `KLS-${randomBytes(4).toString('hex').toUpperCase()}`;
 
 const adminInclude = {
@@ -59,7 +79,7 @@ export class ProductsService {
         slug: t.slug || !previous ? await this.uniqueSlug(t.locale, t.slug || t.name, productId) : previous.slug,
         shortDescription: t.shortDescription,
         description: t.description === undefined ? undefined : clean(t.description),
-        sections: t.sections ? json(t.sections.map((s) => ({ title: String(s.title ?? '').slice(0, 120), body: clean(String(s.body ?? '')) }))) : undefined,
+        sections: t.sections ? json(t.sections.flatMap((s) => cleanSection(s))) : undefined,
         warning: t.warning, seoTitle: t.seoTitle, seoDescription: t.seoDescription, isAiDraft: t.isAiDraft ?? false,
       };
       await this.db.productTranslation.upsert({ where: { productId_locale: { productId, locale: t.locale } }, create: { productId, locale: t.locale, ...data }, update: data });
@@ -194,7 +214,7 @@ export class ProductsService {
     return this.create({
       brandId: p.brandId, attributeSetId: p.attributeSetId, attributes: asObject(p.attributes), videoUrl: p.videoUrl ?? undefined,
       flammable: p.flammable, lithiumBattery: p.lithiumBattery, fragile: p.fragile, prop65: p.prop65, manufacturer: p.manufacturer ?? undefined, handlingDays: p.handlingDays,
-      translations: p.translations.map((t) => ({ locale: t.locale, name: `${t.name} (copie)`, shortDescription: t.shortDescription, description: t.description, sections: t.sections as { title: string; body: string }[], warning: t.warning ?? undefined })),
+      translations: p.translations.map((t) => ({ locale: t.locale, name: `${t.name} (copie)`, shortDescription: t.shortDescription, description: t.description, sections: t.sections as { title: string; body: string; kind?: string }[], warning: t.warning ?? undefined })),
       variants: p.variants.map((v) => ({ priceCents: v.priceCents, compareAtCents: v.compareAtCents, costCents: v.costCents, weightGrams: v.weightGrams, options: asObject(v.options) as Record<string, string>, trackStock: v.trackStock, lowStockAt: v.lowStockAt })),
       categoryIds: p.categories.map((c) => c.categoryId), mediaIds: p.media.map((m) => m.mediaId),
     });

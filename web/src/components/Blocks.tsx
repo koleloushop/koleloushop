@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ProductRow } from './ProductCard';
 import { Icon } from './Icon';
+import { VideoCover } from './VideoCover';
 import { Newsletter } from './Newsletter';
 import { HeroSlider, type Slide } from './HeroSlider';
 import { DeptCard, Lookbook, Showcase, deptLink, hairLink } from './Visuals';
@@ -82,6 +83,24 @@ export function Blocks({ blocks, categories, lang, t }: { blocks: BlockData[]; c
                 </div>
               </section>
             ) : null;
+          case 'video': {
+            if (!str(cfg.videoUrl)) return null;
+            const vertical = str(cfg.format, 'horizontal') === 'vertical';
+            return (
+              <section className="section" key={b.id}>
+                <div className="container">
+                  <div className={`vsection ${vertical ? 'vertical' : ''}`}>
+                    <VideoCover imageUrl={str(cfg.imageUrl)} videoUrl={str(cfg.videoUrl)} vertical={vertical} label={str(c.title)} big />
+                    <div className="vtext">
+                      {str(c.title) && <h2>{str(c.title)}</h2>}
+                      {str(c.text) && <p className="muted">{str(c.text)}</p>}
+                      {str(c.button) && <Link href={p(str(cfg.url, '/departments'))} className="btn" style={{ justifySelf: 'start' }}>{str(c.button)}<Icon name="chev" size={16} /></Link>}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            );
+          }
           case 'text':
           case 'richtext':
             return (

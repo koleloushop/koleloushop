@@ -222,6 +222,47 @@ export class StorefrontService {
     return { products: await this.cardsByIds(ids, locale), categories: categories.map((c) => ({ name: c.name, slug: c.slug })) };
   }
 
+  /** Comparateur : le produit + 2 articles similaires (ou ceux choisis), et les autres candidats a echanger. */
+  async compare(slug: string, withIds: string[], locale: string) {
+    const t = (await this.db.productTranslation.findUnique({ where: { locale_slug: { locale, slug } } })) ?? (await this.db.productTranslation.findFirst({ where: { slug } }));
+    const include = { ...cardInclude, attributeSet: { include: { attributes: { orderBy: { position: 'asc' as const } } } } } satisfies Prisma.ProductInclude;
+    const base = t && (await this.db.product.findFirst({ where: { id: t.productId, ...this.visible() }, include }));
+    if (!base) throw new NotFoundException('Produit introuvable');
+    const catIds = base.categories.map((c) => c.categoryId);
+    // Meme rayon d'abord, puis tout le rayon principal (« Beaute », « Cuisine »…) pour toujours avoir de quoi comparer.
+    const tree = await this.db.category.findMany({ where: { deletedAt: null }, select: { id: true, parentId: true } });
+    const deptIds = [...new Set(catIds.flatMap((id) => { const root = ancestors(tree, id)[0]; return root ? descendants(tree, root.id) : [id]; }))];
+    const pool = await this.db.product.findMany({ where: { AND: [this.visible(), { id: { not: base.id }, categories: { some: { categoryId: { in: deptIds } } } }] }, include, orderBy: [{ salesCount: 'desc' }, { publishedAt: 'desc' }], take: 40 });
+    const rootOf = (id: string) => ancestors(tree, id)[0]?.id ?? id;
+    const baseRoots = new Set(catIds.map(rootOf));
+    // Rayon principal = premier rayon renseigne sur la fiche (les rayons « Petits prix », « Lots »… sont secondaires).
+    const mainRoot = rootOf([...base.categories].sort((a, b) => a.position - b.position)[0].categoryId);
+    // Le plus de rayons principaux en commun d'abord, puis le plus de sous-rayons, puis les meilleures ventes.
+    const rank = (x: (typeof pool)[number]) => (x.categories.some((c) => rootOf(c.categoryId) === mainRoot) ? 1000 : 0) + [...new Set(x.categories.map((c) => rootOf(c.categoryId)))].filter((r) => baseRoots.has(r)).length * 100 + x.categories.filter((c) => catIds.includes(c.categoryId)).length;
+    const sibs = pool.map((x, i) => ({ x, i, r: rank(x) })).sort((a, b) => b.r - a.r || a.i - b.i).slice(0, 14).map((e) => e.x);
+    const picked = withIds.length ? await this.db.product.findMany({ where: { AND: [this.visible(), { id: { in: withIds.filter((i) => i !== base.id).slice(0, 3) } }] }, include }) : sibs.slice(0, 2);
+    const ordered = withIds.length ? withIds.map((id) => picked.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x) : picked;
+    const all = [base, ...ordered];
+    const ctx = await this.priceContext(all);
+    const item = (p: (typeof all)[number]) => {
+      const tr = pickTranslation(p.translations, locale)!;
+      const values = asObject(p.attributes);
+      const sections = (Array.isArray(tr.sections) ? tr.sections : []) as { kind?: string; body?: string }[];
+      const hl = sections.find((x) => x.kind === 'highlights');
+      const points = hl ? [...String(hl.body ?? '').matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1].replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim()).filter(Boolean).slice(0, 5) : [];
+      const options: Record<string, string[]> = {};
+      for (const v of p.variants) for (const [k, val] of Object.entries(asObject(v.options))) { const l = (options[k] ??= []); if (!l.includes(String(val))) l.push(String(val)); }
+      return {
+        ...this.card(p, locale, ctx), points, options,
+        attributes: (p.attributeSet?.attributes ?? []).filter((a) => values[a.key] !== undefined && values[a.key] !== '').map((a) => ({ key: a.key, label: localized(a.label, locale), value: a.translatable ? localized(values[a.key], locale) : values[a.key], unit: a.unit })),
+        flags: { flammable: p.flammable, fragile: p.fragile, lithiumBattery: p.lithiumBattery },
+      };
+    };
+    const used = new Set(all.map((x) => x.id));
+    const others = await this.cardsByIds(sibs.filter((x) => !used.has(x.id)).map((x) => x.id), locale);
+    return { items: all.map(item), others };
+  }
+
   async byBarcode(code: string, locale: string) {
     const v = await this.db.variant.findFirst({ where: { barcode: code, deletedAt: null, product: this.visible() } });
     if (!v) throw new NotFoundException('Produit introuvable');

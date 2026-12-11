@@ -19,6 +19,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node dist/seed/seed.js",
     "db:demo": "node dist/seed/demo.js",
+    "db:fiches": "node dist/seed/fiches.js",
     "setup": "prisma generate && prisma migrate deploy && nest build && node dist/seed/seed.js",
     "vapid": "web-push generate-vapid-keys"
   },

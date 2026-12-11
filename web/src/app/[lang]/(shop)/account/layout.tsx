@@ -23,20 +23,20 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
     if (el && nav && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: el.offsetLeft - (nav.clientWidth - el.clientWidth) / 2, behavior: 'smooth' });
   }, [path, ready, user]);
 
+  // Séparation stricte : le personnel n'a pas d'espace client, son profil vit dans l'administration.
+  const staff = !!user?.isStaff;
   useEffect(() => {
-    if (ready && !user) router.replace(`${href('/login')}?next=${encodeURIComponent(path)}`);
-  }, [ready, user, router, href, path]);
+    if (!ready) return;
+    if (!user) { router.replace(`${href('/login')}?next=${encodeURIComponent(path)}`); return; }
+    if (staff) {
+      const m = /\/account\/(security|notifications)\/?$/.exec(path);
+      router.replace(href(m ? `/admin/profile?tab=${m[1]}` : '/admin/profile'));
+    }
+  }, [ready, user, staff, router, href, path]);
 
-  if (!ready || !user) return <div className="container" style={{ paddingTop: 24 }}><div className="skeleton" style={{ height: 120, marginBottom: 14 }} /><div className="skeleton" style={{ height: 260 }} /></div>;
+  if (!ready || !user || staff) return <div className="container" style={{ paddingTop: 24 }}><div className="skeleton" style={{ height: 120, marginBottom: 14 }} /><div className="skeleton" style={{ height: 260 }} /></div>;
 
-  const staff = !!user.isStaff;
-  // Le personnel garde un espace compte sobre (profil, sécurité, notifications) : les achats, retours et adresses sont réservés aux clients.
-  const items = staff ? [
-    { to: '/account', icon: 'home', label: t('acc.nav.home'), exact: true },
-    { to: '/account/notifications', icon: 'bell', label: t('account.notifications'), badge: user.unreadNotifications || 0 },
-    { to: '/account/profile', icon: 'user', label: t('account.profile') },
-    { to: '/account/security', icon: 'shield', label: t('account.security') },
-  ] : [
+  const items = [
     { to: '/account', icon: 'home', label: t('acc.nav.home'), exact: true },
     { to: '/account/orders', icon: 'bag', label: t('account.orders') },
     { to: '/account/payments', icon: 'dollar', label: t('pay.tx.title') },
@@ -59,7 +59,6 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
           <div style={{ minWidth: 0 }}><b className="truncate" style={{ display: 'block' }}>{user.firstName} {user.lastName}</b><span className="muted xs truncate" style={{ display: 'block' }}>{user.email}</span></div>
         </div>
         <nav className="acc-nav" aria-label={t('nav.account')}>
-          {staff && <Link href={href('/admin')} className="acc-link acc-admin"><Icon name="gear" size={19} /><span>{t('acc.nav.admin')}</span></Link>}
           {items.map((i) => (
             <Link key={i.to} href={href(i.to)} className={`acc-link ${active(i.to, i.exact) ? 'active' : ''}`} aria-current={active(i.to, i.exact) ? 'page' : undefined}>
               <Icon name={i.icon} size={19} /><span>{i.label}</span>

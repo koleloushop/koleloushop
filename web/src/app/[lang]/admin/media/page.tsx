@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorText } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useToast } from '@/lib/toast';
+import { compressImage } from '@/lib/compress-image';
 import { Icon } from '@/components/Icon';
 import { Modal, ConfirmModal } from '@/components/Modal';
 import { PageHead, Tabs, StatePager } from '@/components/admin/ui';
@@ -63,7 +64,7 @@ export default function MediaPage() {
     setBusy(true);
     let ok = 0;
     for (const file of list) {
-      try { const form = new FormData(); form.append('file', file); await api('/admin/media', { method: 'POST', form, query: { auto: auto ? 1 : undefined, folderId: folder || undefined } }); ok++; } catch (e) { toast.error(errorText(e)); }
+      try { const form = new FormData(); form.append('file', await compressImage(file)); await api('/admin/media', { method: 'POST', form, query: { auto: auto ? 1 : undefined, folderId: folder || undefined } }); ok++; } catch (e) { toast.error(errorText(e)); }
     }
     setBusy(false);
     if (ok) toast.ok(t('adm.media.uploaded', { n: ok }));

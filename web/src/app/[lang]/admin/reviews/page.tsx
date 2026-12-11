@@ -1,6 +1,6 @@
 'use client';
-import { useState } from 'react';
-import { post, del, errorText } from '@/lib/api';
+import { useEffect, useState } from 'react';
+import { api, post, del, errorText } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useToast } from '@/lib/toast';
 import { useAdminList } from '@/lib/admin';
@@ -8,9 +8,20 @@ import { Icon } from '@/components/Icon';
 import { Modal } from '@/components/Modal';
 import { PageHead, StatePager, StatusBadge, Toolbar, useSearch } from '@/components/admin/ui';
 
-interface Row { id: string; rating: number; title?: string | null; body?: string | null; status: string; verified?: boolean; orderItemId?: string | null; reply?: string | null; createdAt: string; authorName?: string; user?: { firstName?: string; lastName?: string }; product?: { translations?: { locale: string; name: string }[] }; productName?: string }
+interface Row { id: string; photoIds?: string[]; rating: number; title?: string | null; body?: string | null; status: string; verified?: boolean; orderItemId?: string | null; reply?: string | null; createdAt: string; authorName?: string; user?: { firstName?: string; lastName?: string }; product?: { translations?: { locale: string; name: string }[] }; productName?: string }
 const STATUSES = ['pending', 'approved', 'rejected'];
 const REASONS = ['spam', 'offensive', 'off_topic', 'personal_data', 'fake'];
+
+/** Photo d'un avis : récupérée avec la session de l'équipe (l'avis n'est pas encore public). */
+function AdminPhoto({ rid, mediaId }: { rid: string; mediaId: string }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    let dead = false; let url = '';
+    (async () => { try { const r = await api<Response>(`/admin/reviews/${rid}/photos/${mediaId}`, { raw: true }); const b = await r.blob(); url = URL.createObjectURL(b); if (!dead) setSrc(url); } catch { /* photo indisponible */ } })();
+    return () => { dead = true; if (url) URL.revokeObjectURL(url); };
+  }, [rid, mediaId]);
+  return src ? <a href={src} target="_blank" rel="noopener noreferrer" className="rv-adm-photo">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={src} alt="" /></a> : <span className="rv-adm-photo skeleton" />;
+}
 
 export default function ReviewsPage() {
   const { t, date, locale } = useI18n();
@@ -39,6 +50,7 @@ export default function ReviewsPage() {
               </div>
               {r.title && <b>{r.title}</b>}
               {r.body && <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.body}</p>}
+              {!!r.photoIds?.length && <div className="row-wrap" aria-label={t('adm.reviews.photos')}>{r.photoIds.map((m) => <AdminPhoto key={m} rid={r.id} mediaId={m} />)}</div>}
               <p className="muted xs" style={{ margin: 0 }}>{who(r)} · {prod(r)} · {date(r.createdAt)}</p>
               {r.reply && <div className="card-flat small"><b>{t('adm.reviews.yourReply')}</b><br />{r.reply}<button className="btn btn-ghost btn-sm" onClick={() => void run(() => del(`/admin/reviews/${r.id}/reply`))}>{t('common.remove')}</button></div>}
               <div className="row-wrap">

@@ -31,14 +31,11 @@ export function MobileMenu({ boot, onClose }: { boot: Bootstrap; onClose: () => 
           <button className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label={t('common.close')}><Icon name="x" size={18} /></button>
         </div>
         <div className="drawer-body col" style={{ gap: 6 }}>
-          <Link href={href(user ? '/account' : '/login')} onClick={onClose} className="card-flat row" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <Link href={href(user?.isStaff ? '/admin' : user ? '/account' : '/login')} onClick={onClose} className="card-flat row" style={{ textDecoration: 'none', color: 'inherit' }}>
             <span className="avatar"><Icon name="user" size={22} /></span>
             <span className="grow"><b>{user ? `${user.firstName} ${user.lastName}` : t('auth.signIn')}</b><div className="muted small">{user ? user.email : t('auth.signUp')}</div></span>
             <Icon name="chev" size={18} />
           </Link>
-          {user?.isStaff && (
-            <Link href={href('/admin')} onClick={onClose} className="row" style={{ padding: '12px 8px', fontWeight: 800, color: 'var(--accent)' }}><Icon name="store" size={20} />{t('admin.title')}</Link>
-          )}
           <h4 className="eyebrow" style={{ margin: '14px 4px 4px' }}>{t('nav.departments')}</h4>
           {boot.categories.map((c: Category) => (
             <div key={c.id}>

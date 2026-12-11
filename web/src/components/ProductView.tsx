@@ -9,8 +9,12 @@ import { useToast } from '@/lib/toast';
 import { put, errorText } from '@/lib/api';
 import { Pic, imgUrl } from './Pic';
 import { Icon } from './Icon';
+import { VideoCover } from './VideoCover';
 import { ProductArt } from './ProductArt';
 import { Reviews } from './Reviews';
+import { Questions } from './Questions';
+import { CompareTable } from './CompareTable';
+import { SizeGuide, parseGuide } from './SizeGuide';
 import type { ProductDetail, Variant } from '@/lib/types';
 
 function Accordion({ title, children, open: initial = false }: { title: string; children: React.ReactNode; open?: boolean }) {
@@ -58,6 +62,10 @@ export function ProductView({ p, features }: { p: ProductDetail; features: Recor
   const price = variant?.priceCents ?? p.priceCents;
   const compare = variant?.compareAtCents ?? p.compareAtCents;
   const gallery = p.images.length ? p.images : [];
+  const points = [...(p.sections.find((s) => s.kind === 'highlights')?.body ?? '').matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  const guideSection = p.sections.find((s) => s.kind === 'guide');
+  const guide = useMemo(() => (guideSection ? parseGuide(guideSection.body) : null), [guideSection]);
+  const guideTitle = guideSection?.title;
   const variantImg = variant?.imageUrl ? imgUrl(variant.imageUrl) : null;
   const shown = variantImg && img === 0 ? { url: variantImg } : gallery[img];
 
@@ -109,6 +117,7 @@ export function ProductView({ p, features }: { p: ProductDetail; features: Recor
               {gallery.map((g, i) => <button key={i} className={i === img ? 'on' : ''} onClick={() => setImg(i)} aria-label={`${i + 1}`}><Pic image={g} sizes="64px" fallback={<ProductArt name={p.name} id={p.id} />} /></button>)}
             </div>
           )}
+          {p.videoUrl && <div className="pdp-video"><VideoCover videoUrl={p.videoUrl} imageUrl={gallery[0]?.url} label={p.name} /></div>}
         </div>
 
         <div className="pdp-info rise" style={{ ['--i' as string]: 2 }}>
@@ -120,6 +129,12 @@ export function ProductView({ p, features }: { p: ProductDetail; features: Recor
             {compare && compare > price && <><s>{money(compare)}</s><span className="badge badge-danger">-{Math.round((1 - price / compare) * 100)}%</span></>}
           </div>
           {p.shortDescription && <p className="muted">{p.shortDescription}</p>}
+          {points.length > 0 && (
+            <div className="pdp-points">
+              <b>{t('product.about')}</b>
+              <ul>{points.map((x, i) => <li key={i}><Icon name="check" size={15} stroke={2.6} /><span dangerouslySetInnerHTML={{ __html: x }} /></li>)}</ul>
+            </div>
+          )}
 
           {groups.map(([key, values]) => (
             <div className="opt-group" key={key}>
@@ -165,7 +180,8 @@ export function ProductView({ p, features }: { p: ProductDetail; features: Recor
 
           <div>
             {p.description && <Accordion title={t('product.description')} open><div className="rich" dangerouslySetInnerHTML={{ __html: p.description }} /></Accordion>}
-            {p.sections.map((s, i) => <Accordion key={i} title={s.title}><div className="rich" dangerouslySetInnerHTML={{ __html: s.body }} /></Accordion>)}
+            {guide && <Accordion title={guideTitle || t('guide.title')} open><SizeGuide guide={guide} /></Accordion>}
+            {p.sections.filter((s) => s.kind !== 'highlights' && s.kind !== 'guide').map((s, i) => <Accordion key={i} title={s.title}><div className="rich" dangerouslySetInnerHTML={{ __html: s.body }} /></Accordion>)}
             {p.attributes.length > 0 && (
               <Accordion title={t('product.specs')}>
                 <div className="col" style={{ gap: 6 }}>{p.attributes.map((a) => <div className="kv" key={a.key}><span>{a.label}</span><b style={{ color: 'var(--text)' }}>{a.value}{a.unit ? ` ${a.unit}` : ''}</b></div>)}</div>
@@ -179,6 +195,8 @@ export function ProductView({ p, features }: { p: ProductDetail; features: Recor
         </div>
       </div>
 
+      <CompareTable slug={p.slug} />
+      {features.questions !== false && <Questions productId={p.id} />}
       {p.reviewsEnabled && <Reviews productId={p.id} productName={p.name} />}
       {!out && stick && <div className="sticky-buy"><div className="grow"><div className="price">{money(price)}</div><div className="muted xs truncate">{p.name}</div></div><button className="btn" disabled={busy || !variant} onClick={() => add()}>{busy ? <span className="spinner" /> : t('product.addToCart')}</button></div>}
     </>

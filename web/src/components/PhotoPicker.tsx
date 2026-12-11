@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { api, errorText } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useToast } from '@/lib/toast';
+import { compressImage } from '@/lib/compress-image';
 import { Icon } from './Icon';
 
 interface Item { id: string; preview: string }
@@ -24,7 +25,7 @@ export function PhotoPicker({ kind, max = 5, onChange }: { kind: 'return' | 'rev
     for (const file of Array.from(files).slice(0, max - items.length)) {
       try {
         const form = new FormData();
-        form.append('file', file);
+        form.append('file', await compressImage(file));
         const res = await api<{ id: string }>('/me/photos', { method: 'POST', form, query: { kind } });
         list = [...list, { id: res.id, preview: URL.createObjectURL(file) }];
         push(list);

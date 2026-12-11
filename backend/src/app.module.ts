@@ -24,6 +24,7 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { PricingModule } from './modules/pricing/pricing.service';
 import { ReturnsModule } from './modules/returns/returns.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
+import { QuestionsModule } from './modules/reviews/questions.module';
 import { SeoModule } from './modules/seo/seo.module';
 import { ShippingModule } from './modules/shipping/shipping.module';
 import { TeamModule } from './modules/team/team.module';
@@ -37,7 +38,7 @@ import { PrismaModule } from './prisma/prisma.service';
     AuthModule, AccountModule, TeamModule,
     CatalogModule, PricingModule, MediaModule, InventoryModule, ShippingModule,
     CartModule, OrdersModule, CheckoutModule, ReturnsModule,
-    MarketingModule, MessagingModule, ContentModule, ReviewsModule,
+    MarketingModule, MessagingModule, ContentModule, ReviewsModule, QuestionsModule,
     AdminModule, AiModule, SeoModule, HealthModule, JobsModule,
   ],
   providers: [

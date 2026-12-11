@@ -10,6 +10,7 @@ import { Icon } from '@/components/Icon';
 import { ConfirmModal, Modal } from '@/components/Modal';
 import { I18nInput, ImageField, TranslationsToggle } from '@/components/admin/form';
 import { autoTranslate, contentLocales, translateRecords, type I18nMap } from '@/lib/content-locale';
+import { VideoField } from '@/components/admin/VideoField';
 import { RichText } from '@/components/admin/RichText';
 import { EntityPicker } from '@/components/admin/Pickers';
 import { DataTable, PageHead, StatusBadge, Tabs } from '@/components/admin/ui';
@@ -124,6 +125,7 @@ const BLOCKS: Record<string, { icon: string; content: string[]; area?: string[] 
   collection: { icon: 'layers', content: ['title'] },
   products: { icon: 'bag', content: ['title'] },
   banner: { icon: 'tag', content: ['title'] },
+  video: { icon: 'video', content: ['title', 'text', 'button'], area: ['text'] },
   text: { icon: 'list', content: ['title', 'body'], area: ['body'] },
   promises: { icon: 'shield', content: ['title', 'items'], area: ['items'] },
   brands: { icon: 'star', content: ['title'] },
@@ -233,7 +235,12 @@ function BlockForm({ block, pageId, onClose, onDone }: { block: Partial<Block>; 
             </div>
           </fieldset>
         )}
-        {(type === 'hero' || type === 'banner') && <label className="field"><span>{t('adm.banners.link')}</span><input className="input" value={String(cfg.url ?? '')} placeholder="/c/cosmetics" onChange={(e) => setCfg({ ...cfg, url: e.target.value })} /></label>}
+        {type === 'video' && <>
+          <div className="field"><span>{t('adm.block.video.file')}</span><VideoField value={String(cfg.videoUrl ?? '')} poster={String(cfg.imageUrl ?? '') || null} onChange={(v) => setCfg({ ...cfg, videoUrl: v })} /></div>
+          <div className="field"><span>{t('adm.block.video.cover')}</span><ImageField value={String(cfg.imageUrl ?? '')} size={1200} onChange={(v) => setCfg({ ...cfg, imageUrl: v })} /></div>
+          <label className="field short"><span>{t('adm.block.video.format')}</span><select className="select" value={String(cfg.format ?? 'horizontal')} onChange={(e) => setCfg({ ...cfg, format: e.target.value })}>{['horizontal', 'vertical'].map((x) => <option key={x} value={x}>{t(`adm.block.video.${x}`)}</option>)}</select></label>
+        </>}
+        {(type === 'hero' || type === 'banner' || type === 'video') && <label className="field"><span>{t('adm.banners.link')}</span><input className="input" value={String(cfg.url ?? '')} placeholder="/c/cosmetics" onChange={(e) => setCfg({ ...cfg, url: e.target.value })} /></label>}
         {type === 'banner' && <label className="field"><span>{t('adm.banners.placement')}</span><select className="select" value={String(cfg.placement ?? 'home')} onChange={(e) => setCfg({ ...cfg, placement: e.target.value })}>{['home', 'category', 'cart'].map((x) => <option key={x} value={x}>{t(`adm.banners.place.${x}`)}</option>)}</select></label>}
         {type === 'collection' && <label className="field"><span>{t('adm.collections.title')}</span><select className="select" value={String(cfg.collectionKey ?? '')} onChange={(e) => setCfg({ ...cfg, collectionKey: e.target.value })}><option value="">—</option>{collections.map((c) => <option key={String(c.key)} value={String(c.key)}>{trName(c, locale)}</option>)}</select></label>}
         {type === 'products' && <>
