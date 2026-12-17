@@ -174,13 +174,29 @@ export class JobsService implements OnModuleInit {
     return orders.length;
   }
 
+  /** Bilan hebdomadaire : envoye une fois par semaine, le jour et a l'heure choisis (lundi 8 h par defaut), heure de la boutique. */
   private async dailySummary() {
-    const target = Number((await this.settings.get('notifications')).dailySummaryHour ?? 20);
-    const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-    const today = startOfDay();
-    if (hour < target || !(await this.once(`summary:${today.toISOString()}`))) return 0;
-    const data = await this.reports.dashboard(7);
-    await this.notify.staff('admin.daily_summary', { path: '/admin', vars: { date: formatDate(new Date(), 'fr'), orders: data.today.orders, sales: formatMoney(data.today.salesCents, 'fr'), toShip: data.todo.toShip } });
+    const cfg = await this.settings.get('notifications');
+    const day = Math.min(7, Math.max(1, Number(cfg.weeklySummaryDay ?? 1))); // 1 = lundi ... 7 = dimanche
+    const target = Math.min(23, Math.max(0, Number(cfg.weeklySummaryHour ?? 8)));
+    const now = new Date();
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', hour: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((p) => [p.type, p.value]));
+    const weekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(parts.weekday) + 1;
+    if (weekday !== day || Number(parts.hour) < target || !(await this.once(`summary:week:${startOfDay().toISOString()}`))) return 0;
+    const w = await this.reports.weeklySummary();
+    const evolution = w.previous.salesCents > 0 ? Math.round(((w.current.salesCents - w.previous.salesCents) / w.previous.salesCents) * 100) : null;
+    const period = `${formatDate(w.from, 'fr')} – ${formatDate(w.lastDay, 'fr')}`;
+    await this.notify.staff('admin.daily_summary', {
+      path: '/admin',
+      vars: {
+        date: period, period, orders: w.current.orders, sales: formatMoney(w.current.salesCents, 'fr'), toShip: w.toShip,
+        average: formatMoney(w.current.averageCents, 'fr'),
+        evolution: evolution === null ? '—' : `${evolution > 0 ? '+' : ''}${evolution} %`,
+        previousSales: formatMoney(w.previous.salesCents, 'fr'),
+        best: w.best ? `${w.best.name} (${w.best.units})` : '—',
+        newCustomers: w.newCustomers,
+      },
+    });
     return 1;
   }
 

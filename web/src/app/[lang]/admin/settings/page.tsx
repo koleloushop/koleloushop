@@ -137,9 +137,9 @@ export default function SettingsPage() {
           <Group {...p} group="notifications" title={t('adm.settings.notifications')} icon="bell"
             fields={[
               { key: 'adminEmailsText', help: 'sAdminEmails', label: t('adm.settings.adminEmails'), type: 'textarea', span2: true, hint: t('adm.settings.adminEmailsHint') },
-              { key: 'dailySummaryHour', label: t('adm.settings.summaryHour'), type: 'number' }, { key: 'abandonedCartHours', label: t('adm.settings.abandoned'), type: 'number' }, { key: 'unshippedAlertHours', label: t('adm.settings.unshipped'), type: 'number' },
-            ]} read={(v) => ({ ...v, adminEmailsText: ((v.adminEmails as string[]) || []).join(', ') })}
-            write={(f) => ({ adminEmails: str(f.adminEmailsText).split(/[,;\s]+/).filter(Boolean), dailySummaryHour: Math.min(23, Number(f.dailySummaryHour || 0)), abandonedCartHours: Number(f.abandonedCartHours || 0), unshippedAlertHours: Number(f.unshippedAlertHours || 0) })} />
+              { key: 'weeklySummaryDay', label: t('adm.settings.summaryDay'), type: 'select', options: [1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: t(`adm.settings.wd${d}`) })) }, { key: 'weeklySummaryHour', label: t('adm.settings.summaryHour'), type: 'number' }, { key: 'abandonedCartHours', label: t('adm.settings.abandoned'), type: 'number' }, { key: 'unshippedAlertHours', label: t('adm.settings.unshipped'), type: 'number' },
+            ]} read={(v) => ({ ...v, adminEmailsText: ((v.adminEmails as string[]) || []).join(', '), weeklySummaryDay: String(v.weeklySummaryDay ?? 1), weeklySummaryHour: v.weeklySummaryHour ?? 8 })}
+            write={(f) => ({ adminEmails: str(f.adminEmailsText).split(/[,;\s]+/).filter(Boolean), weeklySummaryDay: Math.min(7, Math.max(1, Number(f.weeklySummaryDay || 1))), weeklySummaryHour: Math.min(23, Math.max(0, Number(f.weeklySummaryHour ?? 8))), abandonedCartHours: Number(f.abandonedCartHours || 0), unshippedAlertHours: Number(f.unshippedAlertHours || 0) })} />
 
           <Group {...p} group="inventory" title={t('adm.settings.clearance')} icon="percent"
             fields={[

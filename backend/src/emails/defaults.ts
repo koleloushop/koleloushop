@@ -1040,31 +1040,37 @@ export const MESSAGE_TEMPLATES = [
   "isEssential": true,
   "variables": [
    "date",
+   "period",
    "orders",
    "sales",
+   "average",
+   "evolution",
+   "previousSales",
+   "best",
+   "newCustomers",
    "toShip"
   ],
   "content": {
    "en": {
-    "subject": "📊 Your sales for {{date}}",
-    "body": "# Daily summary\n\nHere’s the store activity on **{{date}}**:\n\nOrders :: **{{orders}}**\nRevenue :: **{{sales}}**\nTo ship :: **{{toShip}}**\n\n> Details (best sellers, average cart, stock) are in the dashboard.",
+    "subject": "📊 Your week: {{period}}",
+    "body": "# Weekly summary\n\nHere’s how the store did over the week of **{{period}}**:\n\nOrders :: **{{orders}}**\nRevenue :: **{{sales}}**\nVs. previous week :: **{{evolution}}**\nAverage order :: **{{average}}**\nNew customers :: **{{newCustomers}}**\nBest seller :: **{{best}}**\nTo ship :: **{{toShip}}**\n\n> Full details (best sellers, stock, reports) are in the dashboard.",
     "button": "Open the dashboard",
-    "pushTitle": "Sales summary for {{date}}",
-    "pushBody": "Orders: {{orders}}"
+    "pushTitle": "Weekly summary: {{period}}",
+    "pushBody": "Orders: {{orders}} · Revenue: {{sales}}"
    },
    "es": {
-    "subject": "📊 Sus ventas del {{date}}",
-    "body": "# Resumen del día\n\nEsta es la actividad de la tienda el **{{date}}**:\n\nPedidos :: **{{orders}}**\nVentas :: **{{sales}}**\nPor enviar :: **{{toShip}}**\n\n> El detalle (más vendidos, carrito medio, stock) está en el panel.",
+    "subject": "📊 Su semana: {{period}}",
+    "body": "# Resumen semanal\n\nAsí le fue a la tienda durante la semana del **{{period}}**:\n\nPedidos :: **{{orders}}**\nVentas :: **{{sales}}**\nVs. semana anterior :: **{{evolution}}**\nPedido medio :: **{{average}}**\nClientes nuevos :: **{{newCustomers}}**\nMás vendido :: **{{best}}**\nPor enviar :: **{{toShip}}**\n\n> El detalle completo (más vendidos, stock, informes) está en el panel.",
     "button": "Abrir el panel",
-    "pushTitle": "Resumen de ventas del {{date}}",
-    "pushBody": "Pedidos: {{orders}}"
+    "pushTitle": "Resumen semanal: {{period}}",
+    "pushBody": "Pedidos: {{orders}} · Ventas: {{sales}}"
    },
    "fr": {
-    "subject": "📊 Vos ventes du {{date}}",
-    "body": "# Résumé de la journée\n\nVoici l’activité de la boutique le **{{date}}** :\n\nCommandes :: **{{orders}}**\nChiffre d’affaires :: **{{sales}}**\nÀ expédier :: **{{toShip}}**\n\n> Le détail (meilleures ventes, paniers moyens, stocks) est dans le tableau de bord.",
+    "subject": "📊 Votre semaine : {{period}}",
+    "body": "# Résumé de la semaine\n\nVoici l’activité de la boutique sur la semaine du **{{period}}** :\n\nCommandes :: **{{orders}}**\nChiffre d’affaires :: **{{sales}}**\nVs semaine précédente :: **{{evolution}}**\nPanier moyen :: **{{average}}**\nNouveaux clients :: **{{newCustomers}}**\nMeilleure vente :: **{{best}}**\nÀ expédier :: **{{toShip}}**\n\n> Le détail complet (meilleures ventes, stocks, rapports) est dans le tableau de bord.",
     "button": "Ouvrir le tableau de bord",
-    "pushTitle": "Résumé des ventes du {{date}}",
-    "pushBody": "Commandes : {{orders}}"
+    "pushTitle": "Résumé de la semaine : {{period}}",
+    "pushBody": "Commandes : {{orders}} · CA : {{sales}}"
    }
   }
  },

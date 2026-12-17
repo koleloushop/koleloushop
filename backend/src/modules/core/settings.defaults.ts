@@ -21,7 +21,7 @@ export const SETTING_DEFAULTS: Record<string, { isPublic: boolean; value: Record
   payments: { isPublic: true, value: { stripeEnabled: true, paypalEnabled: false, stripePublishableKey: '', paypalClientId: '' } },
   returns: { isPublic: true, value: { windowDays: 30, address: 'KoLelouShop — 122 N Main St, Woonsocket, RI 02895, USA', allowOpenedCosmetics: false } },
   inventory: { isPublic: false, value: { clearanceEnabled: true, clearanceRules: [{ days: 90, pct: 40 }, { days: 45, pct: 50 }] } },
-  notifications: { isPublic: false, value: { adminEmails: [], dailySummaryHour: 20, abandonedCartHours: 24, unshippedAlertHours: 24 } },
+  notifications: { isPublic: false, value: { adminEmails: [], weeklySummaryDay: 1, weeklySummaryHour: 8, abandonedCartHours: 24, unshippedAlertHours: 24 } },
   dashboard: { isPublic: false, value: { monthlyGoalCents: 500000 } },
   loyalty: { isPublic: true, value: { pointsPerDollar: 1 } },
   media: { isPublic: false, value: { watermarkText: '', sizes: [320, 640, 1200, 1600] } },

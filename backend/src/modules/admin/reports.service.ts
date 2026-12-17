@@ -76,6 +76,21 @@ export class ReportsService {
     };
   }
 
+  /** Bilan de la semaine ecoulee (7 jours pleins avant aujourd'hui) comparee a la precedente, pour l'e-mail du lundi. */
+  async weeklySummary() {
+    const today = startOfDay();
+    const noon = DAY / 2; // midi : evite tout decalage lors d'un changement d'heure
+    const from = startOfDay(new Date(today.getTime() - 7 * DAY + noon));
+    const prevFrom = startOfDay(new Date(today.getTime() - 14 * DAY + noon));
+    const to = new Date(today.getTime() - 1);
+    const [current, previous, top, toShip, customers] = await Promise.all([
+      this.totals(from, to), this.totals(prevFrom, new Date(from.getTime() - 1)), this.topProducts(from, to, 1),
+      this.db.order.count({ where: { status: { in: TO_SHIP } } }),
+      this.db.user.count({ where: { isStaff: false, createdAt: { gte: from, lte: to } } }),
+    ]);
+    return { from, lastDay: new Date(today.getTime() - noon), current, previous, best: top[0] ?? null, toShip, newCustomers: customers };
+  }
+
   topProducts(from: Date, to: Date, limit: number) {
     return this.db.$queryRaw<{ productId: string; name: string; units: number; cents: number; costCents: number }[]>`
       SELECT i."productId", MAX(i.name) AS name, SUM(i.quantity)::int AS units,

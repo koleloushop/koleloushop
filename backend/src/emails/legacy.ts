@@ -7,6 +7,10 @@ import { createHash } from 'node:crypto';
  * n'est jamais ecrase.
  */
 export const LEGACY_TEMPLATE_HASHES = new Set<string>([
+  // résumé quotidien (remplacé par le résumé hebdomadaire)
+  '50ebf337cbb023cf',
+  '6685d81066cfdd30',
+  'bbd424b7d14ab6b2',
   '85a16f31dbf28662',
   'da01bf17d235f7d6',
   '68ce90cf0c417663',
